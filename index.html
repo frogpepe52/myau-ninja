@@ -307,7 +307,7 @@ body.editing-controls #editor-bar{display:flex}
     <div class="title-copy">
       <span class="kicker">❄ Зимняя кража века ❄</span>
       <h1>Снежный<br><span>Ниндзя</span></h1>
-      <p class="lede">Котик-ниндзя пробирается через десять залов заснеженного итальянского замка за самой редкой пластинкой. Внизу — снеговики, роботы, тяжёлые латы и гончие; наверху — карнизы, шахты и хрупкий лёд. Учись лазать по стенам, отвлекай стражу и не шуми. Заметили? Мяу-у! И всё сначала.</p>
+      <p class="lede">Котик-ниндзя пробирается через десять главных залов и четыре комнаты западного крыла заснеженного итальянского замка за самой редкой пластинкой. Внизу — снеговики, роботы, тяжёлые латы и гончие; наверху — карнизы, шахты и хрупкий лёд. Собери три детали крюка-кошки, усыпляй стражу со спины, отвлекай снежками и не шуми. Заметили одного — видят все. Мяу-у!</p>
       <div class="title-actions">
         <button class="btn primary" id="start-btn" onclick="startGame()">Начать путь <b aria-hidden="true">▶</b></button>
         <button class="btn" id="continue-btn" onclick="continueGame()">Продолжить</button>
@@ -321,6 +321,8 @@ body.editing-controls #editor-bar{display:flex}
         <span><kbd>S</kbd> — присесть/спрятаться</span>
         <span><kbd>E</kbd> — читать и открывать</span>
         <span><kbd>X</kbd> — теневой рывок · <kbd>F</kbd> — снежок</span>
+        <span><kbd>Q</kbd> / правая кнопка — крюк-кошка (после трёх деталей)</span>
+        <span>Сзади и тихо — <kbd>E</kbd>, чтобы усыпить стражника</span>
         <span>На телефоне — экранные кнопки. Их можно двигать и настраивать.</span>
       </div>
     </div>
@@ -336,6 +338,7 @@ body.editing-controls #editor-bar{display:flex}
       <span class="hud-pill hud-notes" id="hud-notes">✉ 0/10</span>
       <span class="hud-pill hud-collect" id="hud-snow">❄ 0/24</span>
       <span class="hud-pill hud-collect fish" id="hud-fish">🐟 0/14</span>
+      <span class="hud-pill hud-collect" id="hud-hook">⌁ 0/3</span>
     </div>
   </div>
   <div id="ability-bar" class="off" aria-label="Способности">
@@ -345,6 +348,7 @@ body.editing-controls #editor-bar{display:flex}
     <div class="ability-chip" id="ab-snowball" data-ability="snowball"><span class="aicon">●</span><span>Снежок</span><span class="akey">F</span><span class="acool"></span></div>
     <div class="ability-chip" id="ab-softStep" data-ability="softStep"><span class="aicon">☾</span><span>Бархатные лапки</span><span class="akey">пассивно</span><span class="acool"></span></div>
     <div class="ability-chip" id="ab-strongThrow" data-ability="strongThrow"><span class="aicon">✸</span><span>Точный снежок</span><span class="akey">F</span><span class="acool"></span></div>
+    <div class="ability-chip" id="ab-grapple" data-ability="grapple"><span class="aicon">⌁</span><span>Крюк-кошка</span><span class="akey">Q / ПКМ</span><span class="acool"></span></div>
   </div>
   <div id="alert-hud"><span>👁</span><span id="alert-label">ПРЯЧЬСЯ</span><div id="alert-fill"><i></i></div></div>
   <div id="game-tools">
@@ -417,7 +421,7 @@ body.editing-controls #editor-bar{display:flex}
     <div class="settings-actions">
       <button class="btn primary grow" onclick="closeSettings()">Готово</button>
     </div>
-    <p class="settings-note" style="margin-top:14px">Клавиатура: A/D или ←/→ — идти · Space/W/↑ — прыжок · Space ещё раз — двойной прыжок · у стены Space — скольжение и прыжок от стены · Shift — тихий шаг · S/↓ — присесть и спрятаться · E — читать/открывать · X — теневой рывок · F — снежок · Esc — пауза · R — заново · M — звук.</p>
+    <p class="settings-note" style="margin-top:14px">Клавиатура: A/D или ←/→ — идти · Space/W/↑ — прыжок · Space ещё раз — двойной прыжок · у стены Space — скольжение и прыжок от стены · Shift — тихий шаг · S/↓ — присесть и спрятаться · E — читать/открывать и усыплять со спины · X — теневой рывок · F — снежок (летишь за курсором) · Q или ПКМ — крюк-кошка · Esc — пауза · R — заново · M — звук.</p>
   </div>
 </section>
 
@@ -513,12 +517,14 @@ function saveJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(v
 
 const DEFAULT_SETTINGS = { music: true, sfx: true, volume: 65, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, effects: true, touchMode: 'auto' };
 const settings = Object.assign({}, DEFAULT_SETTINGS, loadJSON(STORE.settings, {}));
-const progress = Object.assign({ room: 0, maxRoom: 0, notes: [], secretFound: false, secrets: [], snowflakes: [], fish: [], abilities: [], skin: 'classic', completed: false, deaths: 0, introSeen: false }, loadJSON(STORE.progress, {}));
+const progress = Object.assign({ room: 0, maxRoom: 0, notes: [], secretFound: false, secrets: [], snowflakes: [], fish: [], abilities: [], hookParts: [], sideUnlocked: false, skin: 'classic', completed: false, deaths: 0, introSeen: false }, loadJSON(STORE.progress, {}));
 if (!Array.isArray(progress.notes)) progress.notes = [];
 if (!Array.isArray(progress.secrets)) progress.secrets = [];
 if (!Array.isArray(progress.snowflakes)) progress.snowflakes = [];
 if (!Array.isArray(progress.fish)) progress.fish = [];
 if (!Array.isArray(progress.abilities)) progress.abilities = [];
+if (!Array.isArray(progress.hookParts)) progress.hookParts = [];
+progress.sideUnlocked = !!progress.sideUnlocked;
 if (!progress.skin) progress.skin = 'classic';
 if (progress.secretFound && !progress.secrets.includes('olia')) progress.secrets.push('olia');
 progress.maxRoom = Math.max(progress.maxRoom || 0, progress.room || 0);
@@ -636,6 +642,9 @@ const Sound = (() => {
       case 'creak': noise(t, .22, .07, 420 + Math.random() * 180, sfxBus, 'bandpass'); tone(120, t, .2, 'sawtooth', .022, sfxBus, -40); break;
       case 'crack': noise(t, .34, .13, 1500, sfxBus, 'highpass'); for (let i = 0; i < 3; i++) tone(420 - i * 80, t + i * .045, .09, 'square', .03, sfxBus, -120); break;
       case 'trap': noise(t, .42, .16, 260, sfxBus, 'lowpass'); tone(72, t, .5, 'sine', .12, sfxBus, -30); break;
+      case 'grapple': noise(t, .2, .075, 2400, sfxBus, 'bandpass'); tone(260, t, .16, 'triangle', .055, sfxBus, 360); tone(120, t + .08, .12, 'sine', .03, sfxBus, -40); break;
+      case 'hook': tone(520, t, .06, 'square', .035, sfxBus, -180); noise(t, .08, .05, 1800, sfxBus, 'highpass'); break;
+      case 'takedown': noise(t, .18, .1, 900, sfxBus, 'bandpass'); tone(90, t, .22, 'sine', .08, sfxBus, -34); tone(330, t + .04, .1, 'triangle', .035, sfxBus, 120); break;
     }
   }
   function test() {
@@ -1524,6 +1533,142 @@ const Backgrounds = (() => {
       garland(g, 40, 110, room.width - 40, 110, 45, 88);
       floor(g, room, 'stone');
       for (let i = 0; i < 20; i++) ART.sparkle(g, r() * room.width, 470 + r() * 50, 1, '#ffe2a6', .5);
+    } else if (room.style === 'library') {
+      const gr = g.createLinearGradient(0, 0, 0, 520); gr.addColorStop(0, '#211a2d'); gr.addColorStop(.52, '#3a2b3d'); gr.addColorStop(1, '#5c4049');
+      g.fillStyle = gr; g.fillRect(0, 0, room.width, 520);
+      stone(g, 0, 84, room.width, 436, '#4a3642', '#5d4551', '#352630', 72);
+      // dark wooden ceiling beams
+      ART.px(g, 0, 0, room.width, 88, '#2d2230');
+      for (let x = 20; x < room.width; x += 148) { ART.px(g, x, 0, 16, 88, '#49323c'); ART.px(g, x + 3, 0, 3, 88, '#684b50'); }
+      // tall bookcases
+      for (let x = 60; x < room.width; x += 250) {
+        ART.px(g, x - 8, 152, 188, 368, '#2b202b');
+        ART.px(g, x, 158, 172, 360, '#4b343d');
+        for (let shelf = 0; shelf < 7; shelf++) {
+          const sy = 174 + shelf * 48;
+          ART.px(g, x + 4, sy + 36, 164, 6, '#6f4d4a');
+          for (let b = 0; b < 16; b++) {
+            const bh = 16 + ((b * 7 + shelf * 3 + x) % 18);
+            const col = ['#7f4d5c', '#4f5964', '#8d6e57', '#5d4767', '#6e7c5c'][(b + shelf + Math.floor(x / 250)) % 5];
+            ART.px(g, x + 7 + b * 10, sy + 36 - bh, 8, bh, col);
+            if (b % 4 === 0) ART.px(g, x + 8 + b * 10, sy + 38 - bh, 5, 2, '#d2b078');
+          }
+        }
+        // rolling ladder
+        g.strokeStyle = '#7d5b50'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(x + 146, 518); g.lineTo(x + 166, 210); g.stroke();
+        g.beginPath(); g.moveTo(x + 158, 518); g.lineTo(x + 178, 210); g.stroke();
+        for (let ry = 240; ry < 510; ry += 22) { g.beginPath(); g.moveTo(x + 148 + (518 - ry) * .06, ry); g.lineTo(x + 160 + (518 - ry) * .06, ry); g.stroke(); }
+        ART.light(g, x + 90, 330, 90, '#ffcf8e', .07);
+      }
+      // arched windows with snow light
+      for (let x = 210; x < room.width; x += 520) {
+        archedWindow(g, x, 128, 122, 210, { curtains:false, stained:false });
+        ART.light(g, x + 61, 235, 120, '#bcdcff', .09);
+      }
+      // rug and reading table
+      rug(g, 120, 500, Math.max(400, room.width - 240), '#6c3b50', '#c99d72');
+      for (let x = 420; x < room.width; x += 680) {
+        ART.px(g, x, 476, 120, 10, '#6b4a48'); ART.px(g, x + 8, 486, 8, 34, '#4a3338'); ART.px(g, x + 104, 486, 8, 34, '#4a3338');
+        ART.px(g, x + 18, 463, 24, 14, '#7f5960'); ART.px(g, x + 66, 468, 34, 9, '#8d6c5a');
+        ART.light(g, x + 58, 470, 60, '#ffcf8e', .12);
+      }
+      garland(g, 30, 118, room.width - 30, 118, 35, 96);
+      floor(g, room, 'wood');
+    } else if (room.style === 'bath') {
+      const gr = g.createLinearGradient(0, 0, 0, 520); gr.addColorStop(0, '#142433'); gr.addColorStop(.55, '#1f4050'); gr.addColorStop(1, '#4e7078');
+      g.fillStyle = gr; g.fillRect(0, 0, room.width, 520);
+      stone(g, 0, 92, room.width, 428, '#274a58', '#376271', '#1b3542', 86);
+      // glossy tiled band
+      for (let x = 0; x < room.width; x += 46) for (let y = 120; y < 500; y += 42) {
+        g.globalAlpha = .12 + ((x + y) % 90) / 900; ART.px(g, x + 2, y + 2, 41, 37, '#9de2e0'); g.globalAlpha = 1;
+      }
+      // tall misty windows
+      for (let x = 170; x < room.width; x += 460) {
+        archedWindow(g, x, 118, 132, 230, { curtains:false });
+        ART.light(g, x + 66, 230, 100, '#9de2e0', .1);
+      }
+      // pools and steam
+      for (let x = 130; x < room.width; x += 430) {
+        g.save(); g.globalAlpha = .22; g.fillStyle = '#9de2e0';
+        g.beginPath(); g.ellipse(x + 120, 508, 105, 13, 0, 0, TAU); g.fill(); g.restore();
+        ART.light(g, x + 120, 500, 120, '#9de2e0', .12);
+        for (let i = 0; i < 5; i++) {
+          const sx = x + 30 + i * 42, sy = 350 + i * 14;
+          g.globalAlpha = .07; g.fillStyle = '#dff7f4';
+          g.beginPath(); g.ellipse(sx, sy, 22, 7, .2, 0, TAU); g.fill(); g.globalAlpha = 1;
+        }
+      }
+      // hanging towels and garland
+      for (let x = 80; x < room.width; x += 310) { ART.px(g, x, 160, 34, 54, '#b56a74'); ART.px(g, x + 3, 164, 28, 3, '#d99aa0'); ART.px(g, x - 2, 156, 38, 5, '#7b5b60'); }
+      garland(g, 40, 140, room.width - 40, 140, 30, 132);
+      floor(g, room, 'stone');
+      ART.px(g, 0, 518, room.width, 4, 'rgba(201,240,244,.22)');
+      for (let i = 0; i < 24; i++) ART.sparkle(g, r() * room.width, 500 + r() * 18, 1, '#e8f9ff', .5);
+    } else if (room.style === 'forge') {
+      const gr = g.createLinearGradient(0, 0, 0, 520); gr.addColorStop(0, '#211720'); gr.addColorStop(.6, '#3d2327'); gr.addColorStop(1, '#5b3733');
+      g.fillStyle = gr; g.fillRect(0, 0, room.width, 520);
+      // sooty brickwork
+      for (let row = 0, y = 84; y < 520; row++, y += 22) {
+        const off = row % 2 ? 24 : 0;
+        for (let x = -24 + off; x < room.width; x += 48) {
+          ART.px(g, x, y, 46, 20, row % 3 === 0 ? '#4c3031' : '#432a2c');
+          ART.px(g, x + 2, y + 2, 42, 2, '#5e3e39');
+          ART.px(g, x, y + 19, 46, 2, '#2b1c20');
+        }
+      }
+      // furnaces
+      for (let x = 200; x < room.width; x += 560) {
+        ART.px(g, x - 42, 330, 124, 190, '#2a1d24');
+        ART.px(g, x - 34, 340, 108, 176, '#4a3031');
+        ART.px(g, x - 22, 410, 84, 104, '#1a1319');
+        g.save(); g.globalCompositeOperation = 'lighter'; ART.light(g, x + 20, 452, 130, '#ff8a5c', .28); g.restore();
+        g.fillStyle = '#ffb05e'; g.beginPath(); g.moveTo(x - 8, 500); g.quadraticCurveTo(x + 6, 430, x + 18, 468); g.quadraticCurveTo(x + 30, 418, x + 44, 500); g.closePath(); g.fill();
+        g.fillStyle = '#ffe2a6'; g.beginPath(); g.moveTo(x + 8, 500); g.quadraticCurveTo(x + 18, 456, x + 27, 500); g.closePath(); g.fill();
+        ART.px(g, x - 52, 318, 144, 16, '#38252a');
+        // chimney
+        ART.px(g, x - 18, 140, 76, 200, '#3d282b'); ART.px(g, x - 10, 148, 60, 186, '#4e3332');
+        g.globalAlpha = .1; g.fillStyle = '#e8d9cd'; g.beginPath(); g.arc(x + 20, 128, 26, 0, TAU); g.arc(x + 44, 100, 34, 0, TAU); g.fill(); g.globalAlpha = 1;
+      }
+      // anvils and tool racks
+      for (let x = 480; x < room.width; x += 620) {
+        ART.px(g, x - 30, 490, 60, 12, '#2b222c'); ART.px(g, x - 22, 502, 44, 18, '#4b3841');
+        ART.px(g, x - 20, 476, 40, 16, '#6d5a6b'); ART.px(g, x + 16, 480, 18, 8, '#6d5a6b');
+        ART.light(g, x, 480, 45, '#ffb777', .12);
+      }
+      for (let x = 80; x < room.width; x += 260) {
+        ART.px(g, x, 220, 150, 6, '#3a2a30');
+        for (let i = 0; i < 5; i++) { ART.px(g, x + 12 + i * 28, 226, 3, 22, '#5d4a52'); ART.px(g, x + 8 + i * 28, 248, 12, 5, '#8b7b89'); }
+      }
+      garland(g, 30, 110, room.width - 30, 110, 25, 154, false);
+      floor(g, room, 'stone');
+      for (let i = 0; i < 30; i++) ART.sparkle(g, r() * room.width, 470 + r() * 40, 1, i % 2 ? '#ffb777' : '#ffe2a6', .55);
+    } else if (room.style === 'aviary') {
+      sky(g, room.width, 600, 96, 840);
+      // glass dome panes
+      g.save(); g.globalAlpha = .2; g.strokeStyle = '#bcd9ea'; g.lineWidth = 3;
+      for (let x = 0; x < room.width; x += 180) {
+        g.beginPath(); g.moveTo(x, 60); g.quadraticCurveTo(x + 90, 20, x + 180, 60); g.stroke();
+        g.beginPath(); g.moveTo(x + 90, 30); g.lineTo(x + 90, 250); g.stroke();
+      }
+      g.beginPath(); g.moveTo(0, 250); g.lineTo(room.width, 250); g.stroke();
+      g.restore();
+      // moonlit upper rafters
+      ART.px(g, 0, 60, room.width, 10, '#3a334c');
+      for (let x = 40; x < room.width; x += 260) ART.px(g, x, 0, 12, 280, '#2f2a3e');
+      // hanging perches and cages
+      for (let x = 130; x < room.width; x += 330) {
+        ART.px(g, x, 280, 4, 70, '#4b3d4e'); ART.px(g, x - 26, 348, 58, 6, '#6a5560');
+        g.strokeStyle = '#8b7480'; g.lineWidth = 2;
+        g.beginPath(); g.arc(x + 110, 220, 22, -1.3, 1.3); g.stroke();
+        g.beginPath(); g.moveTo(x + 110, 196); g.lineTo(x + 110, 170); g.stroke();
+        ART.light(g, x + 110, 220, 70, '#ffcf8e', .1);
+      }
+      // feathers / snow caught under the dome
+      for (let i = 0; i < 30; i++) ART.px(g, r() * room.width, 280 + r() * 220, 2, 1, r() > .5 ? '#e8eef8' : '#bcd9ea');
+      garland(g, 50, 440, room.width - 50, 440, 25, 166, false);
+      floor(g, room, 'wood');
+      for (let x = 90; x < room.width; x += 210) ART.px(g, x, 510, 80 + (x % 40), 4, '#e8eef8');
     } else if (room.style === 'secret') {
       const gr = g.createLinearGradient(0, 0, 0, 520); gr.addColorStop(0, '#2a2338'); gr.addColorStop(.55, '#443345'); gr.addColorStop(1, '#6b4b51');
       g.fillStyle = gr; g.fillRect(0, 0, room.width, 520);
@@ -1565,7 +1710,15 @@ const NOTE_DATA = [
   { id:'cellar', title:'В подземелье', sign:'— котик, который любит низкие потолки', text:'Сверху решётки, снизу — старые бочки и очень серьёзный паук. Я иду по низу, потому что так безопаснее. И потому что здесь пахнет вишнёвым вареньем.\n\nОля, если бы ты была здесь, мы бы точно открыли одну банку без разрешения. Я бы сделал вид, что это не я. Мяу.' },
   { id:'kitchen', title:'На замковой кухне', sign:'— повар-ниндзя', text:'На кухне тепло, пахнет корицей и булочками. Я ненадолго задержался. Совсем ненадолго. Хорошо, я съел одну булочку. Но она была маленькая.\n\nЯ оставил тебе вторую. Она завёрнута в салфетку и спрятана за банкой с мёдом. Не говори снеговикам.' },
   { id:'roof', title:'На снежной крыше', sign:'— почти у звёзд', text:'Отсюда видно весь замок. Он большой, тёплый и немножко сонный. Как ты, когда укрываешься пледом и делаешь вид, что не спишь.\n\nС крыши до сокровищницы — один прыжок. А до тебя — целая жизнь. Я выбираю жизнь. Но пластинку сначала всё-таки возьму.' },
-  { id:'secret', title:'Секретная комната', sign:'— и ещё раз мяу', text:'Оля! Я нашёл комнату с гирляндами и патефоном. Здесь никто не охраняет, только снег за окном и две кружки на столе.\n\nЯ поставил пластинку. Она называется «Для Оли». Я проверил: игла дрожит так же, как я, когда ты смотришь. Спрячь эту записку в карман. И меня тоже.' }
+  { id:'secret', title:'Секретная комната', sign:'— и ещё раз мяу', text:'Оля! Я нашёл комнату с гирляндами и патефоном. Здесь никто не охраняет, только снег за окном и две кружки на столе.\n\nЯ поставил пластинку. Она называется «Для Оли». Я проверил: игла дрожит так же, как я, когда ты смотришь. Спрячь эту записку в карман. И меня тоже.' },
+  { id:'library', title:'Между пыльных страниц', sign:'— котик с очень важным видом', text:'В библиотеке пахнет бумагой, воском и чужими секретами. Я нашёл книгу про котиков-путешественников и немного посидел на ней. Для вдохновения.\n\nОля, если бы я умел писать книги, я бы написал одну. Про то, как один снежный ниндзя искал пластинку и нашёл тебя. Тираж — два экземпляра. Один тебе, один мне.' },
+  { id:'bath', title:'В тёплых купальнях', sign:'— пушистый и очень мокрый', text:'Здесь пар, тёплые камни и вода цвета зимнего неба. Я случайно наступил в бассейн. Дважды. Ниндзя не должен признаваться, но лапки у меня до сих пор мокрые.\n\nЗато здесь тепло, как от твоих ладоней. Я посижу ещё одну минутку. Только никому не говори, что снежный ниндзя боится холодной воды.' },
+  { id:'forge', title:'У старой наковальни', sign:'— мяу с искорками', text:'В кузнице жарко и громко. Я спрятался за мехами и смотрел, как огонь рисует на стенах драконов. Один дракон был очень похож на тебя, когда ты сердишься. То есть совсем не страшный.\n\nЗдесь я нашёл деталь для крюка. Она тяжёлая. Как мои мысли о тебе. Но я всё равно её донесу.' },
+  { id:'aviary', title:'Под крыльями птиц', sign:'— тише мышей', text:'Голубятня выше всех залов. Птицы спят под крышей, а внизу блестит ледяной мост. Отсюда весь замок как игрушечный.\n\nЯ забрался сюда за последней деталью крюка. Немного страшно. Но если я упаду, ты ведь всё равно будешь держать меня за лапку? Даже если я далеко? Мяу.' },
+  { id:'buried', title:'Нора под снегом', sign:'— тёплый, несмотря на снег', text:'Здесь нет окон. Только снег, который стал одеялом, и маленький фонарик. Я нашёл этот люк случайно: лапка провалилась в сугроб, а под ним — дверца.\n\nОля, это самое тихое место в замке. Если однажды тебе станет слишком громко, я приведу тебя сюда. Будем сидеть и слушать, как снег делает «шшш».' },
+  { id:'bathhouse', title:'Парная с мандаринами', sign:'— распаренный ниндзя', text:'В тайной парной кто-то оставил корзину мандаринов. Я съел один. Потом ещё один. Потом решил, что ниндзя должен быть скромным, и оставил третий тебе.\n\nОн лежит на полке, самый круглый и оранжевый. Не перепутай с угольком. Хотя угольки тоже полезные — ими можно рисовать тебе письма.' },
+  { id:'smithy', title:'Кладовая кузнеца', sign:'— с угольком за пазухой', text:'Кузнец здесь хранил не золото, а всякие нужные железки. Среди них была вторая деталь крюка. Я проверил: она пахнет железом и приключениями.\n\nНа стене висит маленькая подкова. Я оставил её себе на удачу. Если что — она принесёт удачу и тебе, потому что я всё равно буду думать о тебе, когда буду прыгать по крышам.' },
+  { id:'belfry', title:'На колокольне', sign:'— почти не звенел', text:'Колокол огромный, а я маленький. Я ударил в него один раз. Очень тихо. Честно. Просто весь замок почему-то услышал.\n\nЗато с колокольни видно твоё окно. Я помахал лапкой. Если ты в этот момент посмотрела в небо — это был я. Мяу.' }
 ];
 const NOTE_BY_ID = Object.fromEntries(NOTE_DATA.map(n => [n.id, n]));
 const NOTE_TOTAL = NOTE_DATA.length;
@@ -1576,7 +1729,8 @@ const ABILITY_DATA = [
   { id:'dash', name:'Теневой рывок', icon:'»', need:8, key:'X', desc:'Короткий рывок сквозь тень. На миг ты неуловим для стражи.' },
   { id:'snowball', name:'Снежок-отвлечение', icon:'●', need:12, key:'F', desc:'Бросок снежка. Стража идёт проверять шум, а ты проходишь мимо.' },
   { id:'softStep', name:'Бархатные лапки', icon:'☾', need:14, key:'пассивно', desc:'Шаги и приземления звучат тише: звуковые волны меньше, стража слышит тебя позже.' },
-  { id:'strongThrow', name:'Точный снежок', icon:'✸', need:18, key:'F', desc:'Снежок летит дальше и громче, а отвлекает стражу на большем расстоянии. Перезарядка короче.' }
+  { id:'strongThrow', name:'Точный снежок', icon:'✸', need:18, key:'F', desc:'Снежок летит дальше и громче, а отвлекает стражу на большем расстоянии. Перезарядка короче.' },
+  { id:'grapple', name:'Крюк-кошка', icon:'⌁', need:999, key:'Q / ПКМ', desc:'Управляемый крюк: прицелься мышкой или пальцем и притянись точно к стене, карнизу или колонне. Собери все три детали в западном крыле.' }
 ];
 const SKIN_DATA = [
   { id:'classic', name:'Классический', need:0, desc:'Тёплая шубка и красный шарф.', palette:null },
@@ -1592,14 +1746,16 @@ function currentSkin() { return skinById(progress.skin); }
 function isSkinUnlocked(id) { const s = skinById(id); return (progress.fish || []).length >= s.need; }
 function hasProgress() {
   return (progress.maxRoom || 0) > 0 || progress.notes.length > 0 || progress.secrets.length > 0 ||
-    progress.snowflakes.length > 0 || progress.fish.length > 0 || progress.room > 0 || progress.completed;
+    progress.snowflakes.length > 0 || progress.fish.length > 0 || progress.hookParts.length > 0 ||
+    progress.room > 0 || progress.completed;
 }
 function totalCollectibles() { return SNOWFLAKE_TOTAL + FISH_TOTAL; }
 function syncUnlocks(notify = false) {
   const count = progress.snowflakes.length;
   const unlocked = [];
   for (const a of ABILITY_DATA) {
-    if (count >= a.need && !progress.abilities.includes(a.id)) {
+    const ready = a.id === 'grapple' ? progress.hookParts.length >= 3 : count >= a.need;
+    if (ready && !progress.abilities.includes(a.id)) {
       progress.abilities.push(a.id);
       unlocked.push(a);
     }
@@ -1610,7 +1766,9 @@ function syncUnlocks(notify = false) {
       for (const a of unlocked) {
         toast(a.icon, `Способность: ${a.name}`, `${a.key} · ${a.desc}`);
         Sound.play('note');
-        for (let i = 0; i < 16; i++) G.particles.push({ x:G.player.x + G.player.w / 2, y:G.player.y + 10, vx:(Math.random() - .5) * 120, vy:-Math.random() * 120 - 20, life:1.1, max:1.1, col:i % 2 ? '#ffe2a6' : '#9dc8ff', size:2, gravity:110 });
+        if (G.player) {
+          for (let i = 0; i < 16; i++) G.particles.push({ x:G.player.x + G.player.w / 2, y:G.player.y + 10, vx:(Math.random() - .5) * 120, vy:-Math.random() * 120 - 20, life:1.1, max:1.1, col:i % 2 ? '#ffe2a6' : '#9dc8ff', size:2, gravity:110 });
+        }
       }
     }
   }
@@ -1619,8 +1777,9 @@ function syncUnlocks(notify = false) {
 function resetRunProgress() {
   progress.room = 0; progress.maxRoom = 0; progress.notes = []; progress.secretFound = false;
   progress.secrets = []; progress.snowflakes = []; progress.fish = []; progress.abilities = [];
+  progress.hookParts = []; progress.sideUnlocked = false;
   progress.skin = 'classic'; progress.completed = false; progress.deaths = 0;
-  G.dashCd = 0; G.snowballCd = 0;
+  G.dashCd = 0; G.snowballCd = 0; G.grappleCd = 0;
 }
 
 const ROOMS = [
@@ -1633,7 +1792,7 @@ const ROOMS = [
     columns:[{x:1020,y:300,w:46,h:220,kind:'statue'}],
     guards:[
       {kind:'snowman',x:810,y:520,min:620,max:1080,dir:1,speed:50,range:260,half:.31,pause:1.1},
-      {kind:'robot',x:1400,y:520,min:1240,max:1660,dir:-1,speed:64,range:278,half:.25,pause:.8},
+      {kind:'robot',x:1400,y:520,min:1240,max:1660,dir:-1,speed:64,range:278,half:.25,pause:.8,jumper:true},
       {kind:'snowman',x:1745,y:520,min:1745,max:1745,dir:-1,range:232,half:.46,sweep:.55,sweepSpeed:.55,pause:0}
     ],
     notes:[{id:'court',x:645,y:336}],
@@ -1650,7 +1809,7 @@ const ROOMS = [
     columns:[{x:520,y:110,w:54,h:410,kind:'column'},{x:1020,y:110,w:54,h:410,kind:'column'},{x:1540,y:110,w:54,h:410,kind:'column'},{x:2200,y:110,w:54,h:410,kind:'column'}],
     guards:[
       {kind:'snowman',x:900,y:520,min:650,max:1150,dir:1,speed:48,range:264,half:.31,pause:1.2},
-      {kind:'robot',x:1450,y:520,min:1200,max:1750,dir:-1,speed:64,range:286,half:.25,pause:.8},
+      {kind:'robot',x:1450,y:520,min:1200,max:1750,dir:-1,speed:64,range:286,half:.25,pause:.8,jumper:true},
       {kind:'snowman',x:2200,y:520,min:1950,max:2420,dir:1,speed:52,range:270,half:.3,pause:1.1},
       {kind:'snowman',x:2500,y:520,min:2500,max:2500,dir:-1,range:238,half:.45,sweep:.5,sweepSpeed:.45,pause:0}
     ],
@@ -1668,7 +1827,7 @@ const ROOMS = [
     columns:[{x:1050,y:130,w:50,h:390,kind:'column'},{x:1940,y:130,w:50,h:390,kind:'column'}],
     guards:[
       {kind:'snowman',x:960,y:520,min:760,max:1220,dir:-1,speed:48,range:262,half:.31,pause:1.2},
-      {kind:'robot',x:1510,y:520,min:1300,max:1810,dir:1,speed:62,range:288,half:.25,pause:.85},
+      {kind:'robot',x:1510,y:520,min:1300,max:1810,dir:1,speed:62,range:288,half:.25,pause:.85,jumper:true},
       {kind:'snowman',x:2150,y:520,min:1980,max:2360,dir:-1,speed:50,range:258,half:.3,pause:1},
       {kind:'snowman',x:2250,y:520,min:2250,max:2250,dir:-1,range:242,half:.46,sweep:.55,sweepSpeed:.4,pause:0}
     ],
@@ -1682,6 +1841,7 @@ const ROOMS = [
     id:'gallery', style:'gallery', seed:24, width:3000, name:'Картинная галерея', no:'Зал IV',
     hint:'Две дороги: шумный зал внизу и тихая галерея наверху. Пристенные шахты ведут к верхним мосткам.',
     start:{x:120}, door:{x:2820,y:420,w:76,h:100,label:'Дальше'},
+    sideDoors:[{x:2580,y:420,w:66,h:100,label:'Западное крыло',targetId:'library'}],
     platforms:[
       {x:280,y:430,w:150},{x:550,y:350,w:160},{x:830,y:430,w:160},{x:1110,y:360,w:170},{x:1400,y:290,w:160},{x:1690,y:370,w:170},{x:1980,y:300,w:160},{x:2260,y:380,w:170},{x:2530,y:310,w:150},
       {x:430,y:242,w:200},{x:700,y:240,w:150},{x:930,y:175,w:180},{x:1190,y:230,w:160},{x:1430,y:170,w:160},{x:1670,y:235,w:160},{x:1900,y:175,w:170},{x:2150,y:235,w:160},{x:2400,y:175,w:170},{x:2650,y:240,w:150}
@@ -1692,9 +1852,9 @@ const ROOMS = [
     drifts:[{x:950,y:494,w:110,h:25},{x:2100,y:494,w:122,h:26}],
     columns:[{x:650,y:330,w:54,h:190,kind:'column'},{x:1200,y:330,w:54,h:190,kind:'column'},{x:1800,y:330,w:54,h:190,kind:'column'},{x:2380,y:330,w:54,h:190,kind:'column'}],
     guards:[
-      {kind:'robot',x:700,y:520,min:480,max:1000,dir:1,speed:64,range:292,half:.25,pause:.9},
-      {kind:'robot',x:1600,y:520,min:1350,max:1900,dir:-1,speed:60,range:286,half:.26,pause:1.05},
-      {kind:'hound',x:2320,y:520,min:2140,max:2560,dir:1,speed:58,range:240,half:.34,pause:.7},
+      {kind:'robot',x:700,y:520,min:480,max:1000,dir:1,speed:64,range:292,half:.25,pause:.9,jumper:true},
+      {kind:'robot',x:1600,y:520,min:1350,max:1900,dir:-1,speed:60,range:286,half:.26,pause:1.05,jumper:true},
+      {kind:'hound',x:2320,y:520,min:2140,max:2560,dir:1,speed:58,range:240,half:.34,pause:.7,jumper:true},
       {kind:'heavy',x:2690,y:520,min:2690,max:2690,dir:-1,range:244,half:.46,sweep:.5,sweepSpeed:.42,pause:0}
     ],
     baits:[{x:2220,y:500}],
@@ -1721,7 +1881,7 @@ const ROOMS = [
     pits:[{x:900,y:520,w:190},{x:1780,y:520,w:200},{x:2600,y:520,w:180}],
     guards:[
       {kind:'snowman',x:730,y:520,min:600,max:850,dir:1,speed:48,range:260,half:.31,pause:1.1},
-      {kind:'robot',x:1320,y:520,min:1120,max:1700,dir:-1,speed:64,range:286,half:.25,pause:.85},
+      {kind:'robot',x:1320,y:520,min:1120,max:1700,dir:-1,speed:64,range:286,half:.25,pause:.85,jumper:true},
       {kind:'snowman',x:2180,y:520,min:2000,max:2500,dir:1,speed:52,range:268,half:.3,pause:1.1},
       {kind:'heavy',x:2880,y:520,min:2880,max:2880,dir:-1,range:244,half:.46,sweep:.52,sweepSpeed:.45,pause:0}
     ],
@@ -1746,7 +1906,7 @@ const ROOMS = [
     columns:[{x:720,y:320,w:50,h:200,kind:'topiary'},{x:1520,y:300,w:50,h:220,kind:'topiary'},{x:2250,y:310,w:50,h:210,kind:'topiary'}],
     guards:[
       {kind:'snowman',x:800,y:520,min:600,max:1050,dir:1,speed:50,range:262,half:.31,pause:1.2},
-      {kind:'hound',x:1650,y:520,min:1420,max:1900,dir:-1,speed:56,range:246,half:.33,pause:.8},
+      {kind:'hound',x:1650,y:520,min:1420,max:1900,dir:-1,speed:56,range:246,half:.33,pause:.8,jumper:true},
       {kind:'snowman',x:2250,y:520,min:2020,max:2450,dir:1,speed:52,range:266,half:.3,pause:1.1},
       {kind:'heavy',x:2540,y:520,min:2540,max:2540,dir:-1,range:238,half:.45,sweep:.5,sweepSpeed:.5,pause:0}
     ],
@@ -1780,7 +1940,7 @@ const ROOMS = [
     guards:[
       {kind:'snowman',x:700,y:520,min:450,max:1030,dir:1,speed:50,range:260,half:.31,pause:1.1},
       {kind:'heavy',x:1580,y:520,min:1580,max:1580,dir:-1,range:252,half:.46,sweep:.55,sweepSpeed:.42,pause:0},
-      {kind:'hound',x:2450,y:520,min:2200,max:2680,dir:1,speed:56,range:244,half:.33,pause:.8}
+      {kind:'hound',x:2450,y:520,min:2200,max:2680,dir:1,speed:56,range:244,half:.33,pause:.8,jumper:true}
     ],
     baits:[{x:2380,y:500}],
     notes:[{id:'cellar',x:960,y:130}],
@@ -1809,10 +1969,10 @@ const ROOMS = [
     drifts:[{x:720,y:494,w:112,h:25},{x:1920,y:494,w:118,h:26}],
     columns:[{x:500,y:476,w:36,h:44,kind:'barrel'},{x:1700,y:476,w:36,h:44,kind:'barrel'}],
     guards:[
-      {kind:'robot',x:820,y:520,min:580,max:1180,dir:1,speed:64,range:286,half:.25,pause:.85},
+      {kind:'robot',x:820,y:520,min:580,max:1180,dir:1,speed:64,range:286,half:.25,pause:.85,jumper:true},
       {kind:'heavy',x:1950,y:520,min:1950,max:1950,dir:-1,range:250,half:.46,sweep:.55,sweepSpeed:.42,pause:0},
-      {kind:'hound',x:1050,y:520,min:860,max:1320,dir:-1,speed:56,range:242,half:.33,pause:.8},
-      {kind:'robot',x:2740,y:520,min:2560,max:2920,dir:-1,speed:62,range:288,half:.25,pause:.9}
+      {kind:'hound',x:1050,y:520,min:860,max:1320,dir:-1,speed:56,range:242,half:.33,pause:.8,jumper:true},
+      {kind:'robot',x:2740,y:520,min:2560,max:2920,dir:-1,speed:62,range:288,half:.25,pause:.9,jumper:true}
     ],
     baits:[{x:980,y:500}],
     notes:[{id:'kitchen',x:2230,y:130}],
@@ -1837,9 +1997,9 @@ const ROOMS = [
     pits:[{x:480,y:520,w:280},{x:1120,y:520,w:340},{x:1800,y:520,w:380},{x:2480,y:520,w:280}],
     guards:[
       {kind:'snowman',x:870,y:520,min:790,max:1100,dir:1,speed:50,range:264,half:.31,pause:1.1},
-      {kind:'hound',x:1600,y:520,min:1480,max:1770,dir:-1,speed:56,range:244,half:.33,pause:.8},
+      {kind:'hound',x:1600,y:520,min:1480,max:1770,dir:-1,speed:56,range:244,half:.33,pause:.8,jumper:true},
       {kind:'heavy',x:2350,y:520,min:2350,max:2350,dir:-1,range:244,half:.46,sweep:.55,sweepSpeed:.42,pause:0},
-      {kind:'robot',x:2880,y:520,min:2800,max:2960,dir:-1,speed:62,range:286,half:.25,pause:.85}
+      {kind:'robot',x:2880,y:520,min:2800,max:2960,dir:-1,speed:62,range:286,half:.25,pause:.85,jumper:true}
     ],
     baits:[{x:1520,y:500}],
     notes:[{id:'roof',x:2010,y:150}],
@@ -1864,9 +2024,9 @@ const ROOMS = [
     columns:[{x:480,y:300,w:54,h:220,kind:'column'},{x:1000,y:300,w:54,h:220,kind:'column'},{x:1500,y:300,w:54,h:220,kind:'column'},{x:2000,y:300,w:54,h:220,kind:'column'}],
     guards:[
       {kind:'snowman',x:800,y:520,min:600,max:1050,dir:1,speed:50,range:262,half:.32,pause:1.1},
-      {kind:'hound',x:1350,y:520,min:1100,max:1650,dir:-1,speed:58,range:248,half:.34,pause:.8},
+      {kind:'hound',x:1350,y:520,min:1100,max:1650,dir:-1,speed:58,range:248,half:.34,pause:.8,jumper:true},
       {kind:'heavy',x:1900,y:520,min:1900,max:1900,dir:-1,range:254,half:.47,sweep:.55,sweepSpeed:.38,pause:0},
-      {kind:'robot',x:2180,y:520,min:2070,max:2300,dir:1,speed:62,range:286,half:.25,pause:.9}
+      {kind:'robot',x:2180,y:520,min:2070,max:2300,dir:1,speed:62,range:286,half:.25,pause:.9,jumper:true}
     ],
     baits:[{x:1280,y:500}],
     notes:[],
@@ -1874,6 +2034,117 @@ const ROOMS = [
     fish:[{id:'treasury-fish',x:2280,y:105}],
     vinyl:{x:2380,y:438,label:'Взять пластинку'},
     lights:[{x:300,y:350,color:'#ffc987'},{x:2380,y:430,color:'#ffd89a'}]
+  },
+  {
+    id:'library', style:'library', seed:81, width:3060, name:'Западная библиотека', no:'Зал XI', branch:true,
+    hint:'Западное крыло. Книжные шкафы скрипят, роботы прыгают по полкам, а под снегом у стены что-то есть. Слушай скрип.',
+    start:{x:120}, door:{x:2920,y:420,w:76,h:100,label:'В купальни'}, nextId:'bath',
+    platforms:[
+      {x:280,y:440,w:160},{x:580,y:370,w:160},{x:880,y:430,w:170},{x:1190,y:350,w:160},{x:1490,y:430,w:170},{x:1790,y:350,w:160},{x:2090,y:430,w:170},{x:2390,y:360,w:160},{x:2680,y:420,w:160},
+      {x:430,y:250,w:190},{x:720,y:190,w:160},{x:1010,y:240,w:170},{x:1290,y:175,w:170},{x:1580,y:230,w:170},{x:1880,y:165,w:170},{x:2170,y:225,w:170},{x:2470,y:175,w:170},{x:2760,y:245,w:140}
+    ],
+    fragile:[{x:1320,y:205,w:110},{x:2470,y:205,w:100}],
+    creaks:[{x:680,y:520,w:130},{x:1980,y:520,w:140},{x:2720,y:520,w:110}],
+    traps:[{x:1060,y:100,kind:'rock'},{x:2180,y:95,kind:'rock'}],
+    drifts:[{x:820,y:494,w:112,h:25},{x:2020,y:494,w:118,h:26},{x:2500,y:494,w:100,h:23}],
+    columns:[{x:560,y:300,w:54,h:220,kind:'column'},{x:1160,y:300,w:54,h:220,kind:'column'},{x:1780,y:300,w:54,h:220,kind:'column'},{x:2350,y:300,w:54,h:220,kind:'column'}],
+    guards:[
+      {kind:'snowman',x:760,y:520,min:560,max:1050,dir:1,speed:50,range:258,half:.32,pause:1.1},
+      {kind:'robot',x:1430,y:520,min:1180,max:1730,dir:-1,speed:64,range:286,half:.25,pause:.85,jumper:true},
+      {kind:'snowman',x:2140,y:520,min:1940,max:2390,dir:1,speed:52,range:266,half:.3,pause:1.1},
+      {kind:'heavy',x:2820,y:520,min:2820,max:2820,dir:-1,range:246,half:.46,sweep:.52,sweepSpeed:.42,pause:0}
+    ],
+    baits:[{x:1620,y:500}],
+    notes:[{id:'library',x:970,y:210}],
+    snowflakes:[{id:'library-sf1',x:765,y:160},{id:'library-sf2',x:2530,y:145}],
+    fish:[{id:'library-fish',x:1710,y:205}],
+    parts:[{id:'hook-part-1',x:2800,y:218}],
+    secrets:[{id:'buried',target:'buried',x:1268,y:484,w:58,h:36,label:'Люк под снегом',kind:'hatch',concealed:true}],
+    lights:[{x:480,y:330,color:'#ffc987'},{x:1360,y:330,color:'#ffcf8e'},{x:2260,y:330,color:'#ffc987'}]
+  },
+  {
+    id:'bath', style:'bath', seed:86, width:2900, name:'Лунные купальни', no:'Зал XII', branch:true,
+    hint:'Тёплый пар, мокрые плитки и глубокие бассейны. Гончие слышат каждый шаг по воде. Прыгай по камням.',
+    start:{x:120}, door:{x:2760,y:420,w:76,h:100,label:'В кузницу'}, nextId:'forge',
+    platforms:[
+      {x:260,y:440,w:150},{x:520,y:360,w:150},{x:780,y:440,w:150},{x:1040,y:360,w:160},{x:1320,y:430,w:160},{x:1600,y:350,w:160},{x:1880,y:430,w:160},{x:2160,y:350,w:160},{x:2440,y:430,w:150},{x:2620,y:340,w:140},
+      {x:500,y:245,w:190},{x:790,y:185,w:160},{x:1080,y:240,w:170},{x:1370,y:180,w:160},{x:1660,y:235,w:170},{x:1950,y:175,w:160},{x:2240,y:235,w:170},{x:2500,y:165,w:150}
+    ],
+    pits:[{x:1000,y:520,w:170},{x:1980,y:520,w:190}],
+    ice:[{x:300,y:520,w:160},{x:1260,y:520,w:140},{x:2380,y:520,w:160}],
+    creaks:[{x:560,y:520,w:120},{x:1520,y:520,w:120},{x:2550,y:520,w:110}],
+    traps:[{x:900,y:100,kind:'ice'},{x:1870,y:95,kind:'ice'},{x:2420,y:100,kind:'ice'}],
+    drifts:[{x:720,y:494,w:108,h:24},{x:1740,y:494,w:112,h:25},{x:2590,y:494,w:100,h:23}],
+    columns:[{x:680,y:310,w:48,h:210,kind:'column'},{x:1480,y:300,w:48,h:220,kind:'column'},{x:2320,y:310,w:48,h:210,kind:'column'}],
+    guards:[
+      {kind:'hound',x:760,y:520,min:560,max:1120,dir:-1,speed:58,range:248,half:.34,pause:.8,jumper:true},
+      {kind:'robot',x:1450,y:520,min:1250,max:1800,dir:1,speed:62,range:284,half:.26,pause:.9,jumper:true},
+      {kind:'snowman',x:2180,y:520,min:1950,max:2440,dir:-1,speed:52,range:264,half:.3,pause:1.1},
+      {kind:'heavy',x:2700,y:520,min:2700,max:2700,dir:-1,range:244,half:.46,sweep:.5,sweepSpeed:.45,pause:0}
+    ],
+    baits:[{x:1540,y:500}],
+    notes:[{id:'bath',x:1410,y:145}],
+    snowflakes:[{id:'bath-sf1',x:845,y:150},{id:'bath-sf2',x:2300,y:200}],
+    fish:[{id:'bath-fish',x:2550,y:130}],
+    secrets:[{id:'bathhouse',target:'bathhouse',x:2430,y:484,w:58,h:36,label:'Тайная парная',kind:'vent'}],
+    lights:[{x:380,y:300,color:'#9de2e0'},{x:1600,y:300,color:'#ffcf8e'},{x:2520,y:300,color:'#9de2e0'}]
+  },
+  {
+    id:'forge', style:'forge', seed:91, width:3100, name:'Угольная кузница', no:'Зал XIII', branch:true,
+    hint:'Искры, уголь и тяжёлые латы. Где-то под полом — кладовая кузнеца со второй деталью крюка. Не шуми у наковальни.',
+    start:{x:120}, door:{x:2960,y:420,w:76,h:100,label:'В голубятню'}, nextId:'aviary',
+    platforms:[
+      {x:280,y:440,w:160},{x:580,y:370,w:150},{x:870,y:430,w:160},{x:1160,y:350,w:170},{x:1460,y:430,w:160},{x:1750,y:350,w:170},{x:2050,y:430,w:160},{x:2340,y:350,w:170},{x:2630,y:430,w:150},{x:2820,y:340,w:140},
+      {x:450,y:250,w:190},{x:730,y:185,w:160},{x:1010,y:240,w:170},{x:1290,y:175,w:170},{x:1580,y:235,w:170},{x:1870,y:175,w:170},{x:2160,y:235,w:170},{x:2450,y:170,w:170},{x:2740,y:240,w:150}
+    ],
+    fragile:[{x:2380,y:200,w:110}],
+    pits:[{x:1380,y:520,w:190},{x:2280,y:520,w:200}],
+    creaks:[{x:620,y:520,w:130},{x:1640,y:520,w:130},{x:2590,y:520,w:120}],
+    traps:[{x:820,y:95,kind:'rock'},{x:1720,y:90,kind:'rock'},{x:2640,y:95,kind:'rock'}],
+    drifts:[{x:700,y:494,w:110,h:24},{x:1940,y:494,w:112,h:25},{x:2700,y:494,w:100,h:23}],
+    columns:[{x:520,y:310,w:50,h:210,kind:'column'},{x:1240,y:300,w:50,h:220,kind:'column'},{x:2060,y:310,w:50,h:210,kind:'column'}],
+    guards:[
+      {kind:'robot',x:720,y:520,min:540,max:1120,dir:1,speed:64,range:286,half:.25,pause:.85,jumper:true},
+      {kind:'heavy',x:1600,y:520,min:1600,max:1600,dir:-1,range:250,half:.46,sweep:.55,sweepSpeed:.4,pause:0},
+      {kind:'hound',x:2200,y:520,min:1950,max:2460,dir:-1,speed:58,range:246,half:.34,pause:.8,jumper:true},
+      {kind:'robot',x:2780,y:520,min:2600,max:2940,dir:-1,speed:62,range:286,half:.25,pause:.9,jumper:true}
+    ],
+    baits:[{x:1880,y:500}],
+    notes:[{id:'forge',x:2470,y:145}],
+    snowflakes:[{id:'forge-sf1',x:790,y:145},{id:'forge-sf2',x:2200,y:195}],
+    fish:[{id:'forge-fish',x:1870,y:140}],
+    secrets:[{id:'smithy',target:'smithy',x:620,y:484,w:58,h:36,label:'Кладовая кузнеца',kind:'hatch'}],
+    lights:[{x:420,y:330,color:'#ff9e74'},{x:1500,y:330,color:'#ffc987'},{x:2450,y:330,color:'#ff8f66'}]
+  },
+  {
+    id:'aviary', style:'aviary', seed:96, width:3020, name:'Стеклянная голубятня', no:'Зал XIV', branch:true,
+    hint:'Ветер под куполом, тонкие мостки и последняя деталь крюка. Здесь стража прыгает выше, чем кажется.',
+    start:{x:120}, door:{x:2860,y:420,w:76,h:100,label:'К ледяному мосту'}, nextId:'ice',
+    platforms:[
+      {x:280,y:440,w:150},{x:560,y:350,w:160},{x:840,y:280,w:150},{x:1120,y:210,w:160},{x:1400,y:150,w:160},{x:1680,y:230,w:170},{x:1960,y:310,w:160},{x:2240,y:230,w:160},{x:2520,y:310,w:150},{x:2740,y:410,w:150},
+      {x:380,y:260,w:170},{x:680,y:180,w:150},{x:980,y:130,w:150},{x:1260,y:90,w:150},{x:1560,y:120,w:150},{x:1860,y:170,w:160},{x:2140,y:130,w:150},{x:2420,y:185,w:160},{x:2680,y:150,w:140}
+    ],
+    climbWalls:[{x:1540,y:250,w:16,h:170,kind:'wood'},{x:1628,y:250,w:16,h:170,kind:'wood'}],
+    fragile:[{x:1990,y:195,w:120},{x:2600,y:180,w:100}],
+    traps:[{x:880,y:80,kind:'ice'},{x:1610,y:75,kind:'ice'},{x:2300,y:80,kind:'ice'}],
+    pits:[{x:720,y:520,w:280},{x:1660,y:520,w:300},{x:2460,y:520,w:230}],
+    creaks:[{x:600,y:520,w:110},{x:2020,y:520,w:110},{x:2700,y:520,w:100}],
+    drifts:[{x:480,y:494,w:100,h:23},{x:1380,y:494,w:110,h:24},{x:2180,y:494,w:100,h:23}],
+    columns:[{x:1020,y:300,w:46,h:220,kind:'column'},{x:1880,y:300,w:46,h:220,kind:'column'},{x:2640,y:300,w:46,h:220,kind:'column'}],
+    guards:[
+      {kind:'hound',x:820,y:520,min:560,max:1120,dir:1,speed:58,range:248,half:.34,pause:.8,jumper:true},
+      {kind:'robot',x:1440,y:520,min:1220,max:1770,dir:-1,speed:64,range:288,half:.25,pause:.8,jumper:true},
+      {kind:'snowman',x:2180,y:520,min:1940,max:2460,dir:1,speed:52,range:266,half:.3,pause:1.1},
+      {kind:'heavy',x:2760,y:520,min:2760,max:2760,dir:-1,range:246,half:.46,sweep:.52,sweepSpeed:.44,pause:0},
+      {kind:'robot',x:2600,y:520,min:2440,max:2820,dir:-1,speed:62,range:284,half:.25,pause:.95,jumper:true}
+    ],
+    baits:[{x:2300,y:500}],
+    notes:[{id:'aviary',x:1730,y:195}],
+    snowflakes:[{id:'aviary-sf1',x:1290,y:55},{id:'aviary-sf2',x:2460,y:150}],
+    fish:[{id:'aviary-fish',x:2130,y:95}],
+    parts:[{id:'hook-part-3',x:1470,y:118}],
+    secrets:[{id:'belfry',target:'belfry',x:1080,y:464,w:38,h:56,label:'Колокольная труба',kind:'chimney'}],
+    lights:[{x:520,y:230,color:'#9dc8ff'},{x:1680,y:250,color:'#ffcf8e'},{x:2680,y:300,color:'#9dc8ff'}]
   }
 ];
 const SECRET_ROOMS = {
@@ -1916,6 +2187,47 @@ const SECRET_ROOMS = {
     snowflakes:[{id:'secret-roof-sf',x:590,y:270}], fish:[{id:'secret-roof-fish',x:835,y:205}],
     keepsake:{x:1020,y:440,kind:'telescope',label:'Посмотреть в телескоп',title:'Телескоп на крыше',sign:'— примерно в сторону дома',text:'В окуляр видно маленькое окно, тёплый свет и кружку на подоконнике. Кажется, это твоё окно.\n\nЯ не стану подглядывать. Просто запомню, куда возвращаться. Мяу.'},
     lights:[{x:700,y:200,color:'#9dc8ff'},{x:1020,y:420,color:'#ffcf8e'}]
+  },
+  buried: {
+    id:'buriedSecret', style:'cellar', seed:101, width:1140, name:'Нора под снегом', no:'Секрет',
+    hint:'Снег вместо стен, фонарик вместо солнца. Здесь можно переждать всю метель.', secret:true,
+    start:{x:170}, door:{x:56,y:420,w:66,h:100,label:'Назад'},
+    platforms:[{x:300,y:430,w:160},{x:540,y:350,w:150},{x:780,y:285,w:150}], drifts:[{x:430,y:494,w:120,h:26}], columns:[],
+    guards:[], notes:[{id:'buried',x:590,y:315}],
+    snowflakes:[{id:'secret-buried-sf',x:870,y:240}], fish:[{id:'secret-buried-fish',x:430,y:390}],
+    keepsake:{x:990,y:430,kind:'lantern',label:'Взять фонарик',title:'Фонарик под снегом',sign:'— светит тихо-тихо',text:'Фонарик маленький, но его хватает на всю нору. Я повесил его на гвоздик и стало совсем уютно.\n\nОля, если тебе когда-нибудь будет холодно, вспомни: где-то под снегом горит маленький свет. И котик, который его зажёг, думает о тебе.'},
+    lights:[{x:400,y:380,color:'#ffc987'},{x:990,y:410,color:'#ffd89a'}]
+  },
+  bathhouse: {
+    id:'bathhouseSecret', style:'bath', seed:106, width:1240, name:'Тайная парная', no:'Секрет',
+    hint:'Пар, мандарины и тёплые камни. Даже снежный ниндзя иногда оттаивает.', secret:true,
+    start:{x:170}, door:{x:56,y:420,w:66,h:100,label:'Назад'},
+    platforms:[{x:300,y:440,w:150},{x:540,y:360,w:150},{x:760,y:300,w:150}], drifts:[], columns:[{x:980,y:330,w:60,h:190,kind:'barrel'}],
+    guards:[], notes:[{id:'bathhouse',x:840,y:275}],
+    snowflakes:[{id:'secret-bath-sf',x:600,y:315}], fish:[{id:'secret-bath-fish',x:420,y:395}],
+    keepsake:{x:1080,y:430,kind:'basket',label:'Открыть корзину с мандаринами',title:'Мандарины в парной',sign:'— один всё-таки съеден',text:'В корзине лежат мандарины. Я съел один, потом второй, а третий оставил тебе — самый круглый и оранжевый.\n\nПарная тёплая, как твои ладони. Я посижу здесь ещё чуть-чуть, а потом снова пойду за пластинкой. Мяу.'},
+    lights:[{x:380,y:330,color:'#9de2e0'},{x:900,y:330,color:'#ffcf8e'}]
+  },
+  smithy: {
+    id:'smithySecret', style:'forge', seed:111, width:1160, name:'Кладовая кузнеца', no:'Секрет',
+    hint:'Старые железки, подкова на удачу и запах угля. Здесь хранится вторая деталь крюка.', secret:true,
+    start:{x:170}, door:{x:56,y:420,w:66,h:100,label:'Назад'},
+    platforms:[{x:300,y:430,w:160},{x:540,y:350,w:150},{x:780,y:290,w:150}], drifts:[], columns:[{x:430,y:474,w:36,h:46,kind:'barrel'},{x:700,y:474,w:36,h:46,kind:'barrel'}],
+    guards:[], notes:[{id:'smithy',x:850,y:265}],
+    snowflakes:[{id:'secret-smithy-sf',x:620,y:305}], fish:[{id:'secret-smithy-fish',x:900,y:375}],
+    parts:[{id:'hook-part-2',x:470,y:300}],
+    keepsake:{x:1010,y:430,kind:'horseshoe',label:'Взять подкову на удачу',title:'Подкова кузнеца',sign:'— удача прилагается',text:'Подкова тяжёлая и немножко тёплая. Кузнец сказал, что она приносит удачу тем, кто не боится прыгать.\n\nЯ не боюсь. Особенно если прыгаю к тебе. Спрячу её в карман — пусть удача будет у нас обоих.'},
+    lights:[{x:300,y:340,color:'#ff9e74'},{x:900,y:340,color:'#ffc987'}]
+  },
+  belfry: {
+    id:'belfrySecret', style:'roof', seed:116, width:1220, name:'Колокольня', no:'Секрет',
+    hint:'Ветер, звёзды и один очень большой колокол. Отсюда видно твоё окно.', secret:true,
+    start:{x:170}, door:{x:56,y:420,w:66,h:100,label:'Назад'},
+    platforms:[{x:300,y:430,w:150},{x:540,y:350,w:160},{x:790,y:280,w:150}], drifts:[], columns:[{x:430,y:300,w:54,h:220,kind:'column'}],
+    guards:[], notes:[{id:'belfry',x:800,y:245}],
+    snowflakes:[{id:'secret-belfry-sf',x:600,y:315}], fish:[{id:'secret-belfry-fish',x:900,y:235}],
+    keepsake:{x:1060,y:430,kind:'bell',label:'Позвонить в колокол',title:'Колокол на удачу',sign:'— очень тихо, честно',text:'Я ударил в колокол один раз. Совсем тихо. Просто весь замок почему-то услышал.\n\nЗато с колокольни видно твоё окно. Я помахал лапкой. Если ты в этот момент посмотрела в небо — это был я. Мяу.'},
+    lights:[{x:500,y:250,color:'#9dc8ff'},{x:1060,y:400,color:'#ffcf8e'}]
   }
 };
 const SECRET_ROOM = SECRET_ROOMS.olia;
@@ -1938,10 +2250,12 @@ const G = {
   time: 0, acc: 0, last: 0, paused: false, modal: false, dying: false, running: false,
   near: null, hintText: '', bannerTimer: 0, hidden: false, secret: false, secretId: null, secretRoom: null, secretReturn: null,
   gramoCount: 0, deathTimer: 0, footprintsTimer: 0, stepTimer: 0, warnSeen: false, wallHintShown: false,
-  dashCd: 0, snowballCd: 0, abilityHudAcc: 0, collectionReturn: 'title',
+  dashCd: 0, snowballCd: 0, grappleCd: 0, grapple: null, spawnShield: 0, alarmPulse: 0,
+  aimActive: false, aimX: null, aimY: null, snowSteerHint: false, takedownHint: false,
+  abilityHudAcc: 0, collectionReturn: 'title',
   bgCache: new Map(), shake: 0, fadeBusy: false, complete: false
 };
-const Input = { left:false, right:false, jump:false, crouch:false, sneak:false, jumpBuffer:0, interactQueued:false, jumpWas:false, dashQueued:false, snowballQueued:false };
+const Input = { left:false, right:false, jump:false, crouch:false, sneak:false, jumpBuffer:0, interactQueued:false, jumpWas:false, dashQueued:false, snowballQueued:false, grappleHeld:false, grappleQueued:false, aimX:null, aimY:null, pointerX:null, pointerY:null };
 
 function playerBox() {
   const p = G.player; if (!p) return null;
@@ -1998,13 +2312,15 @@ function makeGuard(data, i) {
     speed:data.speed || 40, range:data.range || 250, half:data.half || .32, pause:data.pause ?? 1,
     sweep:data.sweep || 0, sweepSpeed:data.sweepSpeed || .5, sweepPhase:data.sweepPhase || 0,
     pauseTimer:0, awareness:0, state:'patrol', alertTimer:0, searchTimer:0, investigateTimer:0, searchCenterX:null, anim: i * 1.7,
-    attack:0, attackCooldown:0, heard:0, hears:false, sees:false, lostTimer:0, attackDone:false, lastHeardX:null, lastHeardY:null, sniff:0, stunTimer:0
+    attack:0, attackCooldown:0, heard:0, hears:false, sees:false, lostTimer:0, attackDone:false, lastHeardX:null, lastHeardY:null, sniff:0, stunTimer:0,
+    sleeping:false, jumper:!!data.jumper, vy:0, onGround:true, jumpCd:0
   };
 }
 function makePickups(room) {
   const list = [];
   for (const s of room.snowflakes || []) list.push({ ...s, type:'snowflake', collected:progress.snowflakes.includes(s.id) });
   for (const f of room.fish || []) list.push({ ...f, type:'fish', collected:progress.fish.includes(f.id) });
+  for (const p of room.parts || []) list.push({ ...p, type:'part', collected:progress.hookParts.includes(p.id) });
   return list;
 }
 function resetRoomObjects(room) {
@@ -2016,7 +2332,7 @@ function resetRoomObjects(room) {
   G.foodDrops = [];
 }
 function syncAbilityControls() {
-  for (const id of ['dash', 'snowball']) {
+  for (const id of ['dash', 'snowball', 'grapple']) {
     const b = document.querySelector(`.tbtn[data-action="${id}"]`);
     if (b) b.classList.toggle('ability-locked', !hasAbility(id));
   }
@@ -2029,7 +2345,7 @@ function updateAbilityHUD() {
     const unlocked = hasAbility(a.id);
     chip.classList.toggle('locked', !unlocked);
     if (unlocked) any = true;
-    const cool = a.id === 'dash' ? G.dashCd : a.id === 'snowball' ? G.snowballCd : 0;
+    const cool = a.id === 'dash' ? G.dashCd : a.id === 'snowball' ? G.snowballCd : a.id === 'grapple' ? G.grappleCd : 0;
     chip.classList.toggle('cooling', cool > 0);
     const coolEl = chip.querySelector('.acool');
     if (coolEl) coolEl.textContent = cool > 0 ? cool.toFixed(1) + 'с' : '';
@@ -2045,6 +2361,8 @@ function updateHUD() {
   $('hud-notes').textContent = `✉ ${progress.notes.length}/${NOTE_TOTAL}`;
   $('hud-snow').textContent = `❄ ${progress.snowflakes.length}/${SNOWFLAKE_TOTAL}`;
   $('hud-fish').textContent = `🐟 ${progress.fish.length}/${FISH_TOTAL}`;
+  const hookEl = $('hud-hook');
+  if (hookEl) hookEl.textContent = hasAbility('grapple') ? '⌁ готов' : `⌁ ${progress.hookParts.length}/3`;
   $('mute-btn').textContent = (settings.music || settings.sfx) ? '♪' : '×';
 }
 function showBanner(room, extra = '') {
@@ -2071,9 +2389,11 @@ function loadRoom(index, opts = {}) {
   G.camX = cameraTarget(true);
   G.time = 0; G.acc = 0; G.dying = false; G.paused = false; G.modal = false; G.complete = false;
   G.near = null; G.warnSeen = false; G.shake = 0;
-  G.dashCd = 0; G.snowballCd = 0; G.abilityHudAcc = 0;
+  G.dashCd = 0; G.snowballCd = 0; G.grappleCd = 0; G.grapple = null; G.spawnShield = opts.shield ?? .9;
+  G.abilityHudAcc = 0;
   Input.left = Input.right = Input.jump = Input.crouch = Input.sneak = false;
   Input.interactQueued = false; Input.jumpBuffer = 0; Input.dashQueued = false; Input.snowballQueued = false;
+  Input.grappleHeld = false; Input.grappleQueued = false;
   syncUnlocks(false);
   progress.room = G.index;
   progress.maxRoom = Math.max(progress.maxRoom || 0, G.index);
@@ -2100,8 +2420,10 @@ function enterSecret(targetId) {
   resetRoomObjects(secret);
   G.snowballs = []; G.particles = []; G.hearts = [];
   G.camX = 0; G.time = 0; G.complete = false;
+  G.grapple = null; G.grappleCd = 0; G.spawnShield = 0;
   Input.left = Input.right = Input.jump = Input.crouch = Input.sneak = false;
   Input.interactQueued = false; Input.jumpBuffer = 0; Input.dashQueued = false; Input.snowballQueued = false;
+  Input.grappleHeld = false; Input.grappleQueued = false;
   const isNew = !progress.secrets.includes(targetId);
   if (isNew) progress.secrets.push(targetId);
   progress.secretFound = progress.secrets.length > 0;
@@ -2109,7 +2431,7 @@ function enterSecret(targetId) {
   Sound.play('secret');
   updateHUD();
   showBanner(secret, isNew ? 'Ты нашёл место, которого нет на карте замка.' : 'Ты уже был здесь. Комната помнит тебя.');
-  setHint(isNew ? 'Новый секрет! Осмотрись, забери рыбку и снежинку.' : 'Тихий секрет на месте. Можно передохнуть.', 6500);
+  setHint(isNew ? 'Новый секрет! Осмотрись, забери рыбку, снежинку и то, что спрятано в углу.' : 'Тихий секрет на месте. Можно передохнуть.', 6500);
   if (isNew) toast('♥', `Секрет: ${secret.name}`, `Найдено секретов: ${progress.secrets.length}/${SECRET_TOTAL}.`);
   else toast('♥', secret.name, 'Секрет уже записан в коллекцию.');
 }
@@ -2129,8 +2451,10 @@ function leaveSecret() {
   G.player.x = clamp((ret?.x ?? 1900) - 40, 60, G.room.width - 100);
   G.player.y = 520 - 46; G.player.vx = G.player.vy = 0; G.player.facing = -1; G.player.crouch = false; G.player.h = 46; G.player.jumpCount = 0; G.player.dashTime = 0; G.player.wallTimer = 0; G.player.wallDir = 0; G.player.wallSlide = false; G.player.groundFragile = null;
   G.camX = cameraTarget(true); G.time = 0;
+  G.grapple = null; G.grappleCd = 0; G.spawnShield = 2.4;
+  Input.grappleHeld = false; Input.grappleQueued = false;
   updateHUD();
-  setHint(`Ты вернулся: ${G.room.name}. Стража снова на местах.`, 5000);
+  setHint(`Ты вернулся: ${G.room.name}. Стража снова на местах, но пару секунд тебя не видит — уходи тихо.`, 5200);
 }
 function setHint(text, ms = 3800) {
   if (!text) return;
@@ -2217,8 +2541,17 @@ function throwSnowball() {
   if (!p) return;
   const strong = hasAbility('strongThrow');
   G.snowballCd = strong ? 2.2 : 3.4;
-  G.snowballs.push({ x:p.x + p.w / 2 + p.facing * 16, y:p.y + 13, vx:p.facing * (strong ? 560 : 440), vy:-180, life:strong ? 2.8 : 2.4, spin:0, power:strong ? 1.25 : 1 });
+  const ox = p.x + p.w / 2 + p.facing * 16, oy = p.y + 13;
+  const speed = strong ? 520 : 440;
+  let vx = p.facing * speed, vy = -180;
+  if (Input.aimX != null && Input.aimY != null) {
+    const dx = Input.aimX - ox, dy = Input.aimY - oy;
+    const d = Math.hypot(dx, dy);
+    if (d > 28) { vx = dx / d * speed; vy = dy / d * speed - 40; }
+  }
+  G.snowballs.push({ x:ox, y:oy, vx, vy, life:strong ? 2.8 : 2.4, spin:0, power:strong ? 1.25 : 1, dist:0, maxDist:strong ? 390 : 320, steer:true });
   Sound.play('swish');
+  if (!G.snowSteerHint) { G.snowSteerHint = true; setHint('Снежок можно вести мышкой: двигай курсор, пока он летит. Дальность не выросла — зато точность выше.', 5200); }
   for (let i = 0; i < (strong ? 8 : 5); i++) G.particles.push({ x:p.x + p.w / 2 + p.facing * 20, y:p.y + 14, vx:p.facing * (40 + Math.random() * 70), vy:(Math.random() - .5) * 40, life:.28, max:.28, col:'#eaf6ff', size:2 });
 }
 function throwBait(bait) {
@@ -2246,6 +2579,10 @@ function collectPickup(item) {
   item.collected = true;
   if (item.type === 'snowflake') {
     if (!progress.snowflakes.includes(item.id)) progress.snowflakes.push(item.id);
+  } else if (item.type === 'part') {
+    if (!progress.hookParts.includes(item.id)) progress.hookParts.push(item.id);
+    toast('⌁', `Деталь крюка: ${progress.hookParts.length}/3`, progress.hookParts.length >= 3 ? 'Все детали собраны! Крюк-кошка готов: Q или правая кнопка мыши.' : 'Ищи остальные детали в комнатах западного крыла.');
+    if (progress.hookParts.length >= 3) setHint('Крюк-кошка собран! Наведи курсор на стену, карниз или колонну и зажми Q / правую кнопку мыши. Держи, пока летишь; отпусти, чтобы отцепиться.', 7800);
   } else {
     const before = progress.fish.length;
     if (!progress.fish.includes(item.id)) progress.fish.push(item.id);
@@ -2254,7 +2591,7 @@ function collectPickup(item) {
       if (s.need > 0 && s.need > before && s.need <= after) toast('🐟', `Новый скин: ${s.name}`, `${s.desc} Открыть можно в «Коллекции».`);
     }
   }
-  const col = item.type === 'snowflake' ? '#bdeaff' : '#ffd36e';
+  const col = item.type === 'snowflake' ? '#bdeaff' : item.type === 'part' ? '#ffd89a' : '#ffd36e';
   for (let i = 0; i < 18; i++) G.particles.push({ x:item.x, y:item.y, vx:(Math.random() - .5) * 130, vy:-Math.random() * 110 - 10, life:.9 + Math.random() * .5, max:1.4, col:i % 3 ? col : '#ffffff', size:2, gravity:120 });
   G.hearts.push({ x:item.x, y:item.y - 10, vy:-18, life:1.4, max:1.4 });
   Sound.play('pickup');
@@ -2271,11 +2608,109 @@ function checkPickups() {
     if (dx * dx + dy * dy < 38 * 38) collectPickup(item);
   }
 }
+/* ---------- controllable grapple hook ---------- */
+function grappleRects(room = G.room) {
+  if (!room) return [];
+  const list = [];
+  for (const w of wallRects(room)) list.push({ x:w.x, y:w.y, w:w.w, h:w.h });
+  for (const p of room.platforms || []) list.push({ x:p.x, y:p.y, w:p.w, h:16 });
+  for (const c of room.columns || []) list.push({ x:c.x, y:c.y, w:c.w, h:c.h });
+  list.push({ x:0, y:516, w:room.width, h:84 });
+  list.push({ x:-10, y:-20, w:room.width + 20, h:56 });
+  return list;
+}
+function grappleShot(ox, oy, tx, ty, maxLen = 660) {
+  const dx = tx - ox, dy = ty - oy;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  let best = Math.min(maxLen, Math.max(40, len)), hit = null;
+  for (const r of grappleRects()) {
+    const t = rayRect(ox, oy, ux, uy, best + 2, r);
+    if (t !== null && t > 4 && t < best) { best = t; hit = r; }
+  }
+  if (!hit) return null;
+  return { x:ox + ux * (best - 3), y:oy + uy * (best - 3), dist:best };
+}
+function autoGrappleShot(ox, oy) {
+  const dir = G.player.facing || 1;
+  let best = null;
+  const targetAngle = -Math.PI / 3;
+  for (let i = 0; i <= 18; i++) {
+    const a = (-88 + i * 6.1) * Math.PI / 180;
+    const ux = Math.cos(a) * dir, uy = Math.sin(a);
+    for (const r of grappleRects()) {
+      const t = rayRect(ox, oy, ux, uy, 660, r);
+      if (t !== null && t > 34) {
+        const score = Math.abs(a - targetAngle) * 260 + t;
+        if (!best || score < best.score) best = { score, x:ox + ux * (t - 3), y:oy + uy * (t - 3), dist:t };
+      }
+    }
+  }
+  return best;
+}
+function fireGrapple(auto = false) {
+  const p = G.player;
+  if (!p || !hasAbility('grapple') || G.grappleCd > 0 || G.grapple) return;
+  const ox = p.x + p.w / 2, oy = p.y + p.h * .35;
+  let hit = null;
+  if (!auto && Input.aimX != null) hit = grappleShot(ox, oy, Input.aimX, Input.aimY);
+  else hit = autoGrappleShot(ox, oy);
+  if (!hit) {
+    G.grappleCd = .4;
+    Sound.play('hook');
+    setHint('Крюку не за что зацепиться. Прицелься в стену, край карниза или колонну.', 2600);
+    return;
+  }
+  G.grapple = { phase:'shoot', hx:ox, hy:oy, tx:hit.x, ty:hit.y, life:1.6 };
+  G.grappleCd = .7;
+  Input.grappleHeld = true;
+  Sound.play('hook');
+}
+function releaseGrapple(boost = false) {
+  const p = G.player;
+  if (!G.grapple) return;
+  if (p && boost) {
+    p.vy = Math.min(p.vy, -420);
+    p.vx *= .55;
+    for (let i = 0; i < 10; i++) G.particles.push({ x:p.x + p.w / 2 + (Math.random() - .5) * 18, y:p.y + 18 + Math.random() * 22, vx:(Math.random() - .5) * 90, vy:-Math.random() * 70, life:.4, max:.4, col:i % 2 ? '#dff5ff' : '#ffe2a6', size:2 });
+    Sound.play('swish');
+  }
+  G.grapple = null;
+  G.grappleCd = Math.max(G.grappleCd, .75);
+}
+function updateGrapple(dt) {
+  const gr = G.grapple;
+  if (!gr) return;
+  gr.life -= dt;
+  if (gr.life <= 0) { G.grapple = null; return; }
+  if (gr.phase === 'shoot') {
+    const dx = gr.tx - gr.hx, dy = gr.ty - gr.hy;
+    const d = Math.hypot(dx, dy) || 1;
+    const step = 3000 * dt;
+    if (step >= d) {
+      gr.hx = gr.tx; gr.hy = gr.ty; gr.phase = 'pull';
+      G.grappleCd = 1.1;
+      Sound.play('grapple');
+      if (settings.effects) G.shake = Math.max(G.shake, 2);
+    } else {
+      gr.hx += dx / d * step; gr.hy += dy / d * step;
+    }
+  }
+}
 function updatePlayer(dt) {
   const p = G.player, room = G.room;
   if (!p || !room) return;
   G.dashCd = Math.max(0, G.dashCd - dt);
   G.snowballCd = Math.max(0, G.snowballCd - dt);
+  G.grappleCd = Math.max(0, G.grappleCd - dt);
+  G.spawnShield = Math.max(0, G.spawnShield - dt);
+  if (Input.grappleQueued) {
+    Input.grappleQueued = false;
+    if (hasAbility('grapple')) fireGrapple(Input.aimX == null);
+  }
+  updateGrapple(dt);
+  if (G.grapple && G.grapple.phase === 'pull' && !Input.grappleHeld) releaseGrapple(true);
+  const pulled = !!(G.grapple && G.grapple.phase === 'pull');
   p.dashTime = Math.max(0, p.dashTime - dt);
   p.wallTimer = Math.max(0, (p.wallTimer || 0) - dt);
   p.wallSlide = false;
@@ -2305,7 +2740,23 @@ function updatePlayer(dt) {
     Input.snowballQueued = false;
     if (hasAbility('snowball') && G.snowballCd <= 0) throwSnowball();
   }
-  if (p.dashTime > 0) {
+  if (pulled) {
+    if (Input.jumpBuffer > 0) { Input.jumpBuffer = 0; releaseGrapple(true); }
+    const gr = G.grapple;
+    if (gr) {
+      const cx = p.x + p.w / 2, cy = p.y + p.h * .5;
+      const dx = gr.tx - cx, dy = gr.ty - cy;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 38) releaseGrapple(true);
+      else {
+        p.vx = dx / d * 1220;
+        p.vy = dy / d * 1220;
+        p.onGround = false; p.coyote = 0; p.jumpCount = 1;
+        p.facing = dx >= 0 ? 1 : -1;
+        if (settings.motion && Math.random() < .5) G.particles.push({ x:cx + (Math.random() - .5) * 12, y:cy + (Math.random() - .5) * 20, vx:-p.vx * .08, vy:-p.vy * .08, life:.25, max:.25, col:'#bdeaff', size:2 });
+      }
+    }
+  } else if (p.dashTime > 0) {
     p.vx = p.dashDir * 640;
     if (settings.motion && Math.random() < .55) G.particles.push({ x:p.x + p.w / 2 - p.dashDir * 12, y:p.y + 12 + Math.random() * 28, vx:-p.dashDir * 30, vy:-Math.random() * 15, life:.35, max:.35, col:'#a995c2', size:2 });
   } else if (dir) {
@@ -2316,7 +2767,7 @@ function updatePlayer(dt) {
     p.vx *= Math.pow(onIce ? .16 : .00008, dt);
     if (Math.abs(p.vx) < 2) p.vx = 0;
   }
-  if (Input.jumpBuffer > 0) {
+  if (Input.jumpBuffer > 0 && !pulled) {
     Input.jumpBuffer -= dt;
     if (p.onGround || p.coyote > 0) {
       p.vy = -780; p.onGround = false; p.coyote = 0; Input.jumpBuffer = 0; Input.jumpHold = true; p.jumpCount = 1;
@@ -2338,9 +2789,12 @@ function updatePlayer(dt) {
       }
     }
   }
-  if (!Input.jump && p.vy < -280) p.vy = -280;
-  p.vy += 2250 * dt;
-  p.vy = Math.min(p.vy, 1000);
+  if (!pulled) {
+    if (!Input.jump && p.vy < -280) p.vy = -280;
+    p.vy += 2250 * dt;
+    p.vy = Math.min(p.vy, 1000);
+  }
+  p.vy = clamp(p.vy, -1400, 1400);
   const prevX = p.x;
   p.x += p.vx * dt;
   p.x = clamp(p.x, 8, room.width - p.w - 8);
@@ -2423,10 +2877,26 @@ function updatePlayer(dt) {
     }
   }
 }
+function canTakedown(g) {
+  const p = G.player;
+  if (!g || !p || G.hidden || g.sleeping || g.state === 'alert' || g.awareness > .55) return false;
+  if (G.spawnShield > 0) return false;
+  const cx = p.x + p.w / 2;
+  if (Math.abs(cx - g.x) > 54) return false;
+  if (Math.abs((p.y + p.h) - g.y) > 62) return false;
+  const behind = g.facing >= 0 ? cx < g.x : cx > g.x;
+  const quiet = p.crouch || Input.sneak || hasAbility('softStep');
+  return behind && quiet;
+}
 function nearbyTarget() {
   if (!G.room || !G.player) return null;
   const p = G.player, cx = p.x + p.w / 2, cy = p.y + p.h / 2;
   let best = null, bestD = 999;
+  for (const g of G.guards) {
+    if (!canTakedown(g)) continue;
+    const d = Math.hypot(cx - g.x, cy - (g.y - 30));
+    if (d < 58 && d < bestD) { best = { kind:'takedown', data:g, label:'Тихо усыпить стражника', d }; bestD = d; }
+  }
   for (const n of G.notes) if (!n.collected) {
     const d = Math.hypot(cx - n.x, cy - n.y);
     if (d < 82 && d < bestD) { best = { kind:'note', data:n, label:'Прочитать записку', d }; bestD = d; }
@@ -2438,6 +2908,10 @@ function nearbyTarget() {
   if (G.room.door) {
     const d = Math.hypot(cx - (G.room.door.x + G.room.door.w / 2), cy - (G.room.door.y + G.room.door.h / 2));
     if (d < 108 && d < bestD) { best = { kind:'door', label:G.room.door.label || 'Открыть дверь', d }; bestD = d; }
+  }
+  for (const sd of G.room.sideDoors || []) {
+    const d = Math.hypot(cx - (sd.x + sd.w / 2), cy - (sd.y + sd.h / 2));
+    if (d < 108 && d < bestD) { best = { kind:'sidedoor', data:sd, label:sd.label || 'Боковая дверь', d }; bestD = d; }
   }
   if (G.room.vent) {
     const d = Math.hypot(cx - (G.room.vent.x + G.room.vent.w / 2), cy - (G.room.vent.y + G.room.vent.h / 2));
@@ -2467,10 +2941,32 @@ function openKeepsake(k) {
   for (let i = 0; i < 10; i++) G.hearts.push({ x:k.x + (Math.random() - .5) * 34, y:k.y - 16, vy:-12 - Math.random() * 20, life:2, max:2 });
   openNote('keepsake-' + (G.room.id || 'secret'), { kicker:'Секрет найден', title:k.title, sign:k.sign, text:k.text });
 }
+function performTakedown(g) {
+  if (!canTakedown(g)) return;
+  g.sleeping = true;
+  g.state = 'sleep';
+  g.awareness = 0;
+  g.attack = 0;
+  g.vy = 0;
+  g.pauseTimer = 0;
+  Sound.play('takedown');
+  for (let i = 0; i < 16; i++) G.particles.push({ x:g.x + (Math.random() - .5) * 26, y:g.y - 26 + (Math.random() - .5) * 24, vx:(Math.random() - .5) * 55, vy:-15 - Math.random() * 45, life:.7 + Math.random() * .4, max:1.1, col:i % 3 ? '#eaf6ff' : '#ffe2a6', size:2, gravity:80 });
+  G.hearts.push({ x:g.x, y:g.y - 55, vy:-16, life:1.5, max:1.5 });
+  toast('☾', 'Тихо-тихо...', 'Стражник уснул. Остальные ничего не слышали.');
+  setHint('Один стражник уснул. Но если кто-то увидит тебя — проснётся вся стража.', 4300);
+}
 function handleInteract() {
   if (!G.running || G.modal || G.dying || G.paused) return;
   const target = G.near;
   if (!target) return;
+  if (target.kind === 'takedown') {
+    performTakedown(target.data);
+    return;
+  }
+  if (target.kind === 'sidedoor') {
+    transitionToRoom(ROOMS.findIndex(r => r.id === target.data.targetId));
+    return;
+  }
   if (target.kind === 'note') {
     target.data.collected = true;
     openNote(target.data.id);
@@ -2552,7 +3048,7 @@ function coneAngle(g) {
   return base;
 }
 function guardSeesPlayer(g) {
-  if (!G.player || G.hidden || G.dying) return false;
+  if (!G.player || G.hidden || G.dying || G.spawnShield > 0 || g.sleeping) return false;
   if (G.player.dashTime > 0) return false;
   const eye = guardEye(g), p = G.player;
   const tx = p.x + p.w / 2, ty = p.y + p.h * .42;
@@ -2567,7 +3063,7 @@ function guardSeesPlayer(g) {
   return true;
 }
 function guardSmellsPlayer(g) {
-  if (g.kind !== 'hound' || !G.player || G.dying || G.player.dashTime > 0) return false;
+  if (g.kind !== 'hound' || !G.player || G.dying || G.spawnShield > 0 || g.sleeping || G.player.dashTime > 0) return false;
   const p = G.player;
   const dx = Math.abs(p.x + p.w / 2 - g.x);
   const dy = Math.abs((p.y + p.h) - g.y);
@@ -2578,10 +3074,23 @@ function alertGuard(g) {
   if (g.state === 'alert') return;
   g.state = 'alert'; g.alertTimer = 5.2; g.awareness = 1; g.attack = 0; g.attackDone = false;
   Sound.play('alert');
+  G.alarmPulse = 1.4;
+  for (const o of G.guards) {
+    if (o === g) continue;
+    o.sleeping = false;
+    o.state = 'alert';
+    o.alertTimer = Math.max(o.alertTimer, 5.8);
+    o.awareness = 1;
+    o.attack = 0;
+    o.attackDone = false;
+    o.lostTimer = 0;
+    if (G.player) { o.lastSeenX = G.player.x + G.player.w / 2; o.lastSeenY = G.player.y + G.player.h * .42; }
+    o.dir = G.player && G.player.x < o.x ? -1 : 1;
+  }
   if (!G.warnSeen) {
     G.warnSeen = true;
-    setHint('Тебя заметили! Прячься в сугроб или за колонну.', 4200);
-    toast('👁', 'Мяу! Заметили', 'Спрячься в сугробе или уйди за колонну.');
+    setHint('Тебя заметили! Теперь тебя видят все стражи зала. Прячься в сугроб или за колонну.', 4600);
+    toast('👁', 'Мяу! Заметили', 'Один стражник поднял тревогу — остальные тоже знают, где ты.');
   }
 }
 function moveGuardTo(g, target, speed, dt) {
@@ -2592,6 +3101,7 @@ function moveGuardTo(g, target, speed, dt) {
   return true;
 }
 function updateGuard(g, dt) {
+  if (g.sleeping) { g.anim += dt * .2; return; }
   g.anim += dt;
   if (g.pauseTimer > 0) g.pauseTimer = Math.max(0, g.pauseTimer - dt);
   if (g.attackCooldown > 0) g.attackCooldown -= dt;
@@ -2643,7 +3153,7 @@ function updateGuard(g, dt) {
       const target = clamp(last - Math.sign(dxp) * 22, g.minX - 30, g.maxX + 30);
       moveGuardTo(g, target, heavy ? 78 : (hound ? 152 : 118), dt);
     }
-    if (distP < (hound ? 86 : 64) && sameLevel && g.attackCooldown <= 0 && !G.hidden && p.dashTime <= 0) {
+    if (distP < (hound ? 86 : 64) && sameLevel && g.attackCooldown <= 0 && !G.hidden && p.dashTime <= 0 && G.spawnShield <= 0) {
       g.attack += dt;
       if (g.attack < .45 && !g.attackDone) {
         if (g.attack < dt * 2) Sound.play('swish');
@@ -2704,8 +3214,42 @@ function updateGuard(g, dt) {
   }
 
   // accidental body contact alerts an unaware guard instead of instantly killing.
-  if (!G.dying && !G.hidden && p.dashTime <= 0 && Math.abs(p.x + p.w / 2 - g.x) < (hound ? 34 : 29) && Math.abs((p.y + p.h) - g.y) < 56 && g.state !== 'alert') {
+  const sneakingBehind = (p.crouch || Input.sneak) && (g.facing >= 0 ? p.x + p.w / 2 < g.x : p.x + p.w / 2 > g.x);
+  if (!G.dying && !G.hidden && p.dashTime <= 0 && G.spawnShield <= 0 && Math.abs(p.x + p.w / 2 - g.x) < (hound ? 34 : 29) && Math.abs((p.y + p.h) - g.y) < 56 && g.state !== 'alert' && !sneakingBehind) {
     g.awareness = 1; alertGuard(g); g.alertTimer = 5.2;
+  }
+  // Nimble guards (robots, hounds) leap onto platforms to follow the player.
+  if (g.jumper) {
+    const prevY = g.y;
+    g.jumpCd = Math.max(0, g.jumpCd - dt);
+    if (!g.onGround) g.vy += 1900 * dt;
+    g.y += g.vy * dt;
+    let landY = null;
+    if (g.vy >= 0) {
+      if (prevY <= 520.5 && g.y >= 520) landY = 520;
+      for (const plat of G.room.platforms || []) {
+        if (prevY <= plat.y + 1 && g.y >= plat.y && g.x > plat.x + 4 && g.x < plat.x + plat.w - 4) {
+          if (landY === null || plat.y < landY) landY = plat.y;
+        }
+      }
+      for (const f of G.fragile || []) {
+        if (f.broken) continue;
+        if (prevY <= f.y + 1 && g.y >= f.y && g.x > f.x + 4 && g.x < f.x + f.w - 4) {
+          if (landY === null || f.y < landY) landY = f.y;
+        }
+      }
+    }
+    if (landY !== null) { g.y = landY; g.vy = 0; g.onGround = true; }
+    else { g.onGround = false; if (g.y > 640) { g.y = 520; g.vy = 0; g.onGround = true; } }
+    const hearingY = g.lastHeardY;
+    const wantsHeight = (g.state === 'alert' && (p.y + p.h) < g.y - 58) ||
+      (g.state === 'investigate' && hearingY != null && hearingY < g.y - 70);
+    if (g.onGround && g.jumpCd <= 0 && wantsHeight && Math.abs((p.x + p.w / 2) - g.x) < 520) {
+      g.vy = -780; g.onGround = false; g.jumpCd = 1.25;
+      if (settings.motion) for (let i = 0; i < 5; i++) G.particles.push({ x:g.x + (Math.random() - .5) * 20, y:g.y, vx:(Math.random() - .5) * 25, vy:-Math.random() * 30, life:.35, max:.35, col:'#e9ecf5', size:2 });
+    }
+  } else if (g.y !== 520) {
+    g.y = 520; g.vy = 0; g.onGround = true;
   }
   g.facing = g.dir;
 }
@@ -2738,17 +3282,39 @@ function impactSnowball(s, hitGuard = null) {
   if (lured) setHint(strong ? 'Точный снежок! Стража слышит его издалека.' : 'Снежок шлёпнулся! Стража пошла проверять шум.', 3000);
 }
 function updateSnowballs(dt) {
+  const room = G.room;
   for (let i = G.snowballs.length - 1; i >= 0; i--) {
     const s = G.snowballs[i];
     s.life -= dt; s.spin += dt;
+    if (s.steer && Input.aimX != null && Input.aimY != null) {
+      const desired = Math.atan2(Input.aimY - s.y, Input.aimX - s.x);
+      const cur = Math.atan2(s.vy, s.vx);
+      let diff = ((desired - cur + Math.PI * 3) % TAU) - Math.PI;
+      const turn = clamp(diff, -4.4 * dt, 4.4 * dt);
+      const sp = Math.hypot(s.vx, s.vy);
+      s.vx = Math.cos(cur + turn) * sp;
+      s.vy = Math.sin(cur + turn) * sp;
+    }
     s.vy += 1500 * dt;
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
+    const stepX = s.vx * dt, stepY = s.vy * dt;
+    s.x += stepX; s.y += stepY;
+    s.dist += Math.hypot(stepX, stepY);
     let hitGuard = null;
     for (const g of G.guards) {
+      if (g.sleeping) continue;
       if (Math.abs(s.x - g.x) < 26 && s.y > g.y - 78 && s.y < g.y - 2) { hitGuard = g; break; }
     }
-    if (s.y >= 514 || s.life <= 0 || s.x < -30 || s.x > G.room.width + 30 || hitGuard) {
+    let hitSurface = false;
+    for (const w of wallRects(room)) {
+      if (s.x > w.x && s.x < w.x + w.w && s.y > w.y && s.y < w.y + w.h) { hitSurface = true; break; }
+    }
+    if (!hitSurface) for (const pl of room.platforms || []) {
+      if (s.x > pl.x && s.x < pl.x + pl.w && s.y > pl.y && s.y < pl.y + 16) { hitSurface = true; break; }
+    }
+    if (!hitSurface) for (const c of room.columns || []) {
+      if (s.x > c.x && s.x < c.x + c.w && s.y > c.y && s.y < c.y + c.h) { hitSurface = true; break; }
+    }
+    if (s.y >= 514 || s.life <= 0 || s.dist >= s.maxDist || s.x < -30 || s.x > room.width + 30 || hitGuard || hitSurface) {
       impactSnowball(s, hitGuard);
       G.snowballs.splice(i, 1);
     }
@@ -2853,17 +3419,24 @@ function die(reason = 'guard') {
     setHint('Новая попытка. Всё с начала зала — и никаких штрафов.', 3000);
   }, 1120);
 }
-function nextRoom() {
-  if (G.fadeBusy) return;
+function transitionToRoom(index, opts = {}) {
+  if (G.fadeBusy || index < 0 || index >= ROOMS.length) return;
   G.fadeBusy = true;
   const fade = $('fade'); fade.classList.add('on');
   Sound.play('door');
   setTimeout(() => {
-    loadRoom(G.index + 1);
+    loadRoom(index, opts);
     fade.classList.remove('on');
     G.fadeBusy = false;
-    if (G.index === ROOMS.length - 1) toast('🎵', 'Сокровищница', 'Пластинка уже близко. И стража тоже.');
+    if (index === ROOMS.length - 1) toast('🎵', 'Сокровищница', 'Пластинка уже близко. И стража тоже.');
+    if (ROOMS[index].branch) toast('🗝', ROOMS[index].name, 'Западное крыло замка. Где-то здесь спрятаны детали крюка.');
   }, 380);
+}
+function nextRoom() {
+  const room = G.room;
+  let index = room && room.nextId ? ROOMS.findIndex(r => r.id === room.nextId) : G.index + 1;
+  if (index < 0) index = G.index + 1;
+  transitionToRoom(index);
 }
 function triggerVictory() {
   if (G.complete) return;
@@ -2881,7 +3454,7 @@ function triggerVictory() {
 
 /* ---------- rendering the world ---------- */
 function drawPlatform(c, p, room, i) {
-  const stone = room.style === 'courtyard' ? '#6e5a67' : room.style === 'garden' ? '#736776' : room.style === 'clock' ? '#6a5362' : room.style === 'ice' ? '#5c7f9d' : room.style === 'roof' ? '#675263' : '#625066';
+  const stone = room.style === 'courtyard' ? '#6e5a67' : room.style === 'garden' ? '#736776' : room.style === 'clock' ? '#6a5362' : room.style === 'ice' ? '#5c7f9d' : room.style === 'roof' ? '#675263' : room.style === 'bath' ? '#527d8f' : room.style === 'aviary' ? '#657793' : room.style === 'library' || room.style === 'forge' ? '#72545a' : '#625066';
   ART.px(c, p.x + 3, p.y + 10, p.w, 8, '#1d1826');
   ART.px(c, p.x, p.y, p.w, 14, '#382f44');
   ART.px(c, p.x + 2, p.y + 2, p.w - 4, 10, stone);
@@ -2976,6 +3549,21 @@ function drawVision(c, g) {
   c.globalCompositeOperation = 'lighter'; ART.light(c, eye.x, eye.y, alert ? 58 : 42, alert ? '#ff786a' : '#ffd38e', .32); c.restore();
 }
 function drawGuard(c, g) {
+  if (g.sleeping) {
+    c.save();
+    c.globalAlpha = .32; c.fillStyle = '#15111e'; c.beginPath(); c.ellipse(g.x, g.y + 1, 22, 5, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
+    c.globalAlpha = .72;
+    if (g.kind === 'hound') drawHound(c, g.x, g.y, g.facing, g.anim, false, false);
+    else if (g.kind === 'robot') drawRobot(c, g.x, g.y, g.facing, g.anim, false, false);
+    else drawSnowman(c, g.x, g.y, g.facing, g.anim, false, false);
+    c.globalAlpha = 1;
+    const top = g.y - (g.kind === 'robot' ? 88 : g.kind === 'hound' ? 62 : 82);
+    c.fillStyle = '#ffe2a6'; c.font = '900 14px "Trebuchet MS"'; c.textAlign = 'center';
+    c.fillText('z z Z', g.x + 12, top + 4 + Math.sin(G.time * 2 + g.x) * 3);
+    ART.sparkle(c, g.x - 16, top + 14, 2, '#bdeaff', .5 + Math.sin(G.time * 2.4) * .2);
+    c.restore();
+    return;
+  }
   const alert = g.state === 'alert';
   c.save();
   // ground shadow
@@ -3072,14 +3660,47 @@ function drawFish(c, x, y, t, scale = 1) {
   ART.sparkle(c, -10, -9, 2, '#fff5d0', .6 + Math.sin(t * 3.3 + x) * .25);
   c.restore();
 }
+function drawHookPart(c, x, y, t) {
+  c.save(); c.translate(Math.round(x), Math.round(y + Math.sin(t * 1.8 + x) * 3));
+  ART.light(c, 0, 0, 40, '#ffd89a', .3);
+  c.rotate(Math.sin(t * .7 + x) * .12);
+  // heavy iron claw and a little golden gear
+  c.strokeStyle = '#cdb089'; c.lineWidth = 4; c.lineCap = 'round';
+  c.beginPath(); c.arc(0, 0, 9, -.4, Math.PI * 1.35); c.stroke();
+  c.beginPath(); c.moveTo(-9, 3); c.lineTo(-15, -8); c.moveTo(7, 8); c.lineTo(16, 2); c.stroke();
+  c.fillStyle = '#8e7a92'; c.beginPath(); c.arc(0, 0, 5, 0, TAU); c.fill();
+  c.fillStyle = '#e7c58f'; c.beginPath(); c.arc(0, 0, 2.5, 0, TAU); c.fill();
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + t * .4; ART.px(c, Math.cos(a) * 7 - 1, Math.sin(a) * 7 - 1, 2, 2, '#bda276'); }
+  ART.sparkle(c, 12, -12, 2, '#ffe9b0', .7 + Math.sin(t * 3.2 + x) * .25);
+  c.restore();
+}
 function drawPickup(c, item, t) {
   if (item.collected) return;
   if (item.type === 'snowflake') drawSnowflake(c, item.x, item.y, t, 1);
+  else if (item.type === 'part') drawHookPart(c, item.x, item.y, t);
   else drawFish(c, item.x, item.y, t, .9);
 }
 function drawSecretEntrance(c, s, t) {
   const { x, y, w, h } = s;
   const gl = .14 + Math.sin(t * 2.4 + x) * .05;
+  const px = G.player ? G.player.x + G.player.w / 2 : -999;
+  const py = G.player ? G.player.y + G.player.h / 2 : -999;
+  const near = Math.hypot(px - (x + w / 2), py - (y + h / 2)) < 152;
+  if (s.concealed && !near) {
+    // Completely buried: only a soft snow bump gives it away.
+    c.save();
+    c.fillStyle = 'rgba(222,231,245,.7)';
+    c.beginPath(); c.ellipse(x + w / 2, y + h + 5, w * .62, 8, 0, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.55)';
+    c.beginPath(); c.ellipse(x + w / 2 - 4, y + h + 1, w * .44, 5, 0, 0, TAU); c.fill();
+    if (settings.motion) ART.sparkle(c, x + w * .35, y + h - 2, 1, '#ffffff', .3 + Math.sin(t * 2 + x) * .18);
+    c.restore();
+    return;
+  }
+  if (s.concealed) {
+    c.save(); c.globalAlpha = .8; c.strokeStyle = 'rgba(255,235,180,.75)'; c.lineWidth = 1.5;
+    c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w * .72, h * .7, 0, 0, TAU); c.stroke(); c.restore();
+  }
   if (s.kind === 'vent') {
     ART.px(c, x - 5, y - 5, w + 10, h + 10, '#241e2e');
     ART.px(c, x, y, w, h, '#4a3b4f');
@@ -3123,6 +3744,32 @@ function drawKeepsake(c, k, t) {
       ART.px(c, k.x - 6 + Math.cos(a) * 7, k.y + 1 + Math.sin(a * 1.3) * 8, 2, 2, '#d7ff9e');
     }
     ART.light(c, k.x, k.y, 40, '#b7e88f', .18);
+  } else if (k.kind === 'lantern') {
+    c.strokeStyle = '#c9a86c'; c.lineWidth = 2; c.beginPath(); c.arc(k.x, k.y - 19, 7, Math.PI, 0); c.stroke();
+    ART.px(c, k.x - 12, k.y - 15, 24, 32, '#6e5144'); ART.px(c, k.x - 9, k.y - 12, 18, 26, '#ffd89a');
+    ART.px(c, k.x - 6, k.y - 8, 12, 18, '#fff2c4'); ART.px(c, k.x - 15, k.y + 16, 30, 4, '#8a6a4a');
+    ART.light(c, k.x, k.y, 95, '#ffcf8e', .24);
+  } else if (k.kind === 'basket') {
+    ART.px(c, k.x - 21, k.y - 4, 42, 24, '#8a623f'); ART.px(c, k.x - 18, k.y - 1, 36, 18, '#a97b4d');
+    for (let i = 0; i < 5; i++) ART.px(c, k.x - 16 + i * 8, k.y, 2, 16, '#7c5738');
+    ART.px(c, k.x - 22, k.y - 8, 44, 6, '#b98a56');
+    c.fillStyle = '#ffb347'; c.beginPath(); c.arc(k.x - 8, k.y - 9, 6, 0, TAU); c.arc(k.x + 4, k.y - 10, 6, 0, TAU); c.arc(k.x + 13, k.y - 5, 5, 0, TAU); c.fill();
+    ART.px(c, k.x + 1, k.y - 17, 8, 3, '#6f9a5a');
+    ART.light(c, k.x, k.y - 8, 46, '#ffb777', .14);
+  } else if (k.kind === 'horseshoe') {
+    c.save(); c.translate(k.x, k.y); c.rotate(-.2);
+    c.strokeStyle = '#c9a86c'; c.lineWidth = 8; c.lineCap = 'round';
+    c.beginPath(); c.arc(0, -6, 14, Math.PI * .16, Math.PI * .84); c.stroke();
+    c.strokeStyle = '#8f6f4a'; c.lineWidth = 2;
+    for (let i = 0; i < 5; i++) { const a = Math.PI * .24 + i * Math.PI * .13; ART.px(c, Math.cos(a) * 14 - 1, -6 + Math.sin(a) * 14 - 1, 3, 3, '#6f573c'); }
+    c.restore();
+    ART.light(c, k.x, k.y, 44, '#ffd89a', .16);
+  } else if (k.kind === 'bell') {
+    c.fillStyle = '#b99355'; c.beginPath(); c.moveTo(k.x - 20, k.y + 14);
+    c.quadraticCurveTo(k.x - 15, k.y - 16, k.x, k.y - 22); c.quadraticCurveTo(k.x + 15, k.y - 16, k.x + 20, k.y + 14); c.closePath(); c.fill();
+    c.fillStyle = '#e2c185'; c.beginPath(); c.moveTo(k.x - 12, k.y + 10); c.quadraticCurveTo(k.x - 9, k.y - 8, k.x - 2, k.y - 16); c.lineTo(k.x + 1, k.y + 10); c.closePath(); c.fill();
+    ART.px(c, k.x - 23, k.y + 13, 46, 6, '#8a6a4a'); ART.px(c, k.x - 4, k.y + 19, 8, 8, '#8a6a4a');
+    ART.light(c, k.x, k.y - 6, 55, '#ffd89a', .16);
   } else {
     ART.px(c, k.x - 3, k.y - 10, 6, 28, '#5c4450');
     ART.px(c, k.x - 17, k.y + 17, 34, 4, '#6e5560');
@@ -3144,11 +3791,45 @@ function drawSnowballs(c, t) {
     c.restore();
   }
 }
+function drawGrapple(c) {
+  const p = G.player;
+  if (!p || !G.running) return;
+  const ox = p.x + p.w / 2, oy = p.y + p.h * .35;
+  if (hasAbility('grapple') && !G.grapple && Input.aimX != null && !isTouchLayout() && !G.modal && !G.paused) {
+    const at = grappleShot(ox, oy, Input.aimX, Input.aimY);
+    const ax = at ? at.x : Input.aimX, ay = at ? at.y : Input.aimY;
+    c.save();
+    c.globalAlpha = at ? .5 : .18;
+    c.strokeStyle = '#bdeaff'; c.lineWidth = 1; c.setLineDash([5, 7]);
+    c.beginPath(); c.moveTo(ox, oy); c.lineTo(ax, ay); c.stroke(); c.setLineDash([]);
+    c.globalAlpha = at ? .9 : .35;
+    c.strokeStyle = at ? '#ffe2a6' : '#bdeaff'; c.lineWidth = 2;
+    c.beginPath(); c.arc(ax, ay, at ? 7 : 4, 0, TAU); c.stroke();
+    c.beginPath(); c.moveTo(ax - 11, ay); c.lineTo(ax - 4, ay); c.moveTo(ax + 4, ay); c.lineTo(ax + 11, ay); c.stroke();
+    c.beginPath(); c.moveTo(ax, ay - 11); c.lineTo(ax, ay - 4); c.moveTo(ax, ay + 4); c.lineTo(ax, ay + 11); c.stroke();
+    if (at) ART.light(c, at.x, at.y, 34, '#ffd89a', .2);
+    c.restore();
+  }
+  const gr = G.grapple;
+  if (!gr) return;
+  c.save();
+  c.strokeStyle = '#d9c6a2'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(ox, oy); c.lineTo(gr.hx, gr.hy); c.stroke();
+  c.strokeStyle = 'rgba(255,226,166,.45)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(ox, oy); c.lineTo(gr.hx, gr.hy); c.stroke();
+  c.translate(gr.hx, gr.hy); c.rotate(gr.phase === 'pull' ? Math.sin(G.time * 18) * .12 : .2);
+  c.fillStyle = '#8e7a92'; c.beginPath(); c.arc(0, 0, 4, 0, TAU); c.fill();
+  c.strokeStyle = '#cdb089'; c.lineWidth = 3; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-2, 2); c.lineTo(-7, 9); c.moveTo(2, 2); c.lineTo(7, 9); c.moveTo(0, 3); c.lineTo(0, 11); c.stroke();
+  ART.sparkle(c, 6, -6, 2, '#ffe9b0', .8);
+  c.restore();
+}
 function drawInteractables(c) {
   const room = G.room;
   for (const item of G.pickups) drawPickup(c, item, G.time);
   for (const n of G.notes) drawNote(c, n.x, n.y, G.time, n.collected);
   if (room.door) drawDoor(c, room.door.x, room.door.y, room.door.w, room.door.h, G.time, room.secret ? 'НАЗАД' : '');
+  for (const sd of room.sideDoors || []) drawDoor(c, sd.x, sd.y, sd.w, sd.h, G.time, 'ЗАПАД');
   for (const s of room.secrets || []) drawSecretEntrance(c, s, G.time);
   if (room.vent) {
     const v = room.vent;
@@ -3207,6 +3888,17 @@ function drawPlayer(c) {
   // breath puffs
   if (settings.motion && p.onGround && Math.abs(p.vx) < 12 && Math.sin(G.time * 1.7) > .94) {
     c.globalAlpha = .4; c.fillStyle = '#f6f1ea'; c.beginPath(); c.arc(p.x + p.w / 2 + p.facing * 16, p.y + 10 - (G.time * 8 % 12), 2, 0, TAU); c.fill(); c.globalAlpha = 1;
+  }
+  if (G.spawnShield > 0) {
+    // Brief protective shimmer so a return from a secret room never starts with an unfair hit.
+    c.save();
+    c.globalAlpha = .22 + Math.sin(G.time * 9) * .08;
+    c.strokeStyle = '#9fe4ff'; c.lineWidth = 2;
+    c.beginPath(); c.ellipse(p.x + p.w / 2, p.y + p.h / 2, 25, 32, 0, 0, TAU); c.stroke();
+    c.globalAlpha = .5;
+    ART.sparkle(c, p.x - 4, p.y + 6, 2, '#dff7ff', .8);
+    ART.sparkle(c, p.x + p.w + 4, p.y + 24, 2, '#bdeaff', .6 + Math.sin(G.time * 6) * .2);
+    c.restore();
   }
   if (G.hidden) {
     c.fillStyle = '#fff0d8'; c.font = '900 10px "Trebuchet MS"'; c.textAlign = 'center'; c.fillText('спрятался', p.x + p.w / 2, p.y - 12);
@@ -3412,11 +4104,12 @@ function drawRoom() {
   for (const d of room.drifts) drawDrift(c, d, G.time);
   for (const cr of G.creaks) drawCreak(c, cr, G.time);
   for (const tr of G.traps) drawTrap(c, tr, G.time);
-  for (const g of G.guards) drawVision(c, g);
+  for (const g of G.guards) if (!g.sleeping) drawVision(c, g);
   drawParticles(c);
   drawNoises(c);
   for (const g of G.guards) drawGuard(c, g);
   drawSnowballs(c, G.time);
+  drawGrapple(c);
   drawPlayer(c);
   // hide the cat under the snow lip when crouched inside a drift
   if (G.hidden) {
@@ -3448,6 +4141,20 @@ function drawRoom() {
   } else if (room.style === 'kitchen') {
     ART.flame(c, room.width - 320, 492, G.time, 2.4, '#ffc47f'); ART.flame(c, room.width - 296, 494, G.time + 1.8, 1.7, '#ffd79a');
     ART.light(c, room.width - 320, 476, 150, '#ffb16e', .22);
+  } else if (room.style === 'forge') {
+    for (let x = 220; x < room.width; x += 560) {
+      ART.flame(c, x + 16, 500, G.time + x * .01, 2.3, '#ffb05e');
+      ART.flame(c, x + 34, 502, G.time + 1.4 + x * .01, 1.5, '#ffe2a6');
+      ART.light(c, x + 20, 478, 145, '#ff8a5c', .2);
+    }
+  } else if (room.style === 'library') {
+    for (let x = 480; x < room.width; x += 680) {
+      ART.flame(c, x + 56, 466, G.time + x * .01, .8, '#ffcf8e');
+      ART.light(c, x + 56, 458, 80, '#ffc987', .12);
+    }
+  } else if (room.style === 'bath') {
+    ART.light(c, 260, 500, 160, '#9de2e0', .12);
+    ART.light(c, 1260, 500, 160, '#9de2e0', .1);
   }
   c.restore();
   // screen-space snow
@@ -3491,7 +4198,8 @@ const ACTIONS = [
   { id:'sneak', icon:'☾', name:'Тихо', key:'Shift' },
   { id:'interact', icon:'✦', name:'Действие', key:'E' },
   { id:'dash', icon:'»', name:'Рывок', key:'X' },
-  { id:'snowball', icon:'●', name:'Снежок', key:'F' }
+  { id:'snowball', icon:'●', name:'Снежок', key:'F' },
+  { id:'grapple', icon:'⌁', name:'Крюк', key:'Q / ПКМ' }
 ];
 const CONTROL_DEFAULTS = {
   left:    { x:.13, y:.84, size:60, opacity:.70, visible:true },
@@ -3501,7 +4209,8 @@ const CONTROL_DEFAULTS = {
   sneak:   { x:.87, y:.91, size:56, opacity:.64, visible:true },
   interact:{ x:.63, y:.78, size:58, opacity:.72, visible:true },
   dash:    { x:.87, y:.52, size:52, opacity:.64, visible:true },
-  snowball:{ x:.63, y:.52, size:52, opacity:.64, visible:true }
+  snowball:{ x:.63, y:.52, size:52, opacity:.64, visible:true },
+  grapple: { x:.75, y:.63, size:54, opacity:.68, visible:true }
 };
 function freshControls() { return JSON.parse(JSON.stringify(CONTROL_DEFAULTS)); }
 let controls = Object.assign(freshControls(), loadJSON(STORE.controls, {}));
@@ -3543,7 +4252,7 @@ function layoutButtons() {
     el.style.setProperty('--s', clamp(cfg.size, 34, 104) + 'px');
     el.style.setProperty('--o', clamp(cfg.opacity, .15, 1));
     el.classList.toggle('hidden-btn', !cfg.visible);
-    el.classList.toggle('ability-locked', (a.id === 'dash' && !hasAbility('dash')) || (a.id === 'snowball' && !hasAbility('snowball')));
+    el.classList.toggle('ability-locked', (a.id === 'dash' && !hasAbility('dash')) || (a.id === 'snowball' && !hasAbility('snowball')) || (a.id === 'grapple' && !hasAbility('grapple')));
   }
   // adjust safe area on phones (keep buttons above the home indicator)
   const safe = 12;
@@ -3568,6 +4277,8 @@ function touchDown(e, el, action) {
     if (hasAbility('dash')) Input.dashQueued = true;
   } else if (action.id === 'snowball') {
     if (hasAbility('snowball')) Input.snowballQueued = true;
+  } else if (action.id === 'grapple') {
+    if (hasAbility('grapple')) { Input.grappleHeld = true; Input.grappleQueued = true; }
   } else {
     Input[action.id] = true;
   }
@@ -3582,10 +4293,12 @@ function touchUp(e, el, action) {
   }
   el.classList.remove('down');
   if (action.id === 'jump') Input.jump = false;
+  else if (action.id === 'grapple') Input.grappleHeld = false;
   else if (action.id !== 'interact') Input[action.id] = false;
 }
 function releaseAction(id) {
   if (id === 'jump') Input.jump = false;
+  else if (id === 'grapple') Input.grappleHeld = false;
   else if (id !== 'interact') Input[id] = false;
 }
 // Free dragging in the layout editor.
@@ -3677,6 +4390,7 @@ document.addEventListener('keydown', e => {
     if (k === 'KeyE' && !e.repeat) Input.interactQueued = true;
     if (k === 'KeyX' && !e.repeat && hasAbility('dash')) Input.dashQueued = true;
     if (k === 'KeyF' && !e.repeat && hasAbility('snowball')) Input.snowballQueued = true;
+    if (k === 'KeyQ' && !e.repeat && hasAbility('grapple')) { Input.grappleHeld = true; Input.grappleQueued = true; }
     if (k === 'KeyR' && !e.repeat) restartRoom();
     if (k === 'KeyM' && !e.repeat) toggleMute();
     if ((k === 'KeyP') && !e.repeat) { if (G.paused) resumeGame(); else pauseGame(); }
@@ -3691,8 +4405,28 @@ document.addEventListener('keyup', e => {
   if (k === 'KeyW' || k === 'ArrowUp' || k === 'Space') Input.jump = false;
   if (k === 'KeyS' || k === 'ArrowDown') Input.crouch = false;
   if (k === 'ShiftLeft' || k === 'ShiftRight') Input.sneak = false;
+  if (k === 'KeyQ') Input.grappleHeld = false;
 });
-window.addEventListener('blur', () => { Input.left = Input.right = Input.jump = Input.crouch = Input.sneak = false; if (G.running && !G.paused && !G.modal) pauseGame(); });
+// Mouse aiming: the grapple and the snowball both follow the cursor.
+function updateAimFromEvent(e) {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const sx = (e.clientX - rect.left) / rect.width * canvas.width;
+  const sy = (e.clientY - rect.top) / rect.height * canvas.height;
+  Input.pointerX = sx; Input.pointerY = sy;
+  Input.aimX = sx + G.camX;
+  Input.aimY = sy;
+}
+canvas.addEventListener('pointermove', e => { if (G.running) updateAimFromEvent(e); });
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 2) return;
+  e.preventDefault();
+  updateAimFromEvent(e);
+  if (hasAbility('grapple')) { Input.grappleHeld = true; Input.grappleQueued = true; }
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('pointerup', e => { if (e.button === 2) Input.grappleHeld = false; });
+window.addEventListener('blur', () => { Input.left = Input.right = Input.jump = Input.crouch = Input.sneak = false; Input.grappleHeld = false; if (G.running && !G.paused && !G.modal) pauseGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.running && !G.paused && !G.modal) pauseGame(); });
 
 /* ---------- game loop, prompts and pause ---------- */
@@ -3732,6 +4466,7 @@ function updateAlertHud() {
 function stepGame(dt) {
   G.time += dt;
   if (G.dying) return;
+  if (Input.pointerX != null) { Input.aimX = Input.pointerX + G.camX; Input.aimY = Input.pointerY; }
   updatePlayer(dt);
   if (G.dying) return;
   updateHazards(dt);
@@ -3942,13 +4677,20 @@ function renderCollection() {
     <span class="cstat">🐟 <b>${fish}/${FISH_TOTAL}</b></span>
     <span class="cstat">✉ <b>${progress.notes.length}/${NOTE_TOTAL}</b></span>
     <span class="cstat">♥ <b>${progress.secrets.length}/${SECRET_TOTAL}</b></span>
+    <span class="cstat">⌁ <b>${progress.hookParts.length}/3</b></span>
     <span class="cstat">✦ <b>${progress.abilities.length}/${ABILITY_DATA.length}</b></span>`;
   const next = ABILITY_DATA.find(a => !hasAbility(a.id));
-  $('ability-list').innerHTML = `<p class="skill-next">${next ? `Следующий навык: <b>${next.name}</b> — ещё ${Math.max(0, next.need - snow)} ❄. Возвращайся в старые залы, если чего-то не хватает.` : 'Все навыки открыты. Верхние ярусы замка теперь твои.'}</p><div class="skill-tree">` +
+  const nextText = next
+    ? (next.id === 'grapple'
+      ? `Следующий навык: <b>${next.name}</b> — детали крюка ${progress.hookParts.length}/3. Ищи их в западном крыле: библиотека, кладовая кузнеца под люком и голубятня.`
+      : `Следующий навык: <b>${next.name}</b> — ещё ${Math.max(0, next.need - snow)} ❄. Возвращайся в старые залы, если чего-то не хватает.`)
+    : 'Все навыки открыты. Верхние ярусы замка теперь твои.';
+  $('ability-list').innerHTML = `<p class="skill-next">${nextText}</p><div class="skill-tree">` +
     ABILITY_DATA.map(a => {
       const got = hasAbility(a.id);
       const isNext = next && next.id === a.id;
-      return `<div class="ability-card${got ? ' unlocked' : ' locked'}${isNext ? ' next' : ''}"><div class="ab-ico">${a.icon}</div><div><h4>${a.name}</h4><p>${a.desc}</p></div><div class="ab-state">${got ? 'открыто' : `❄ ${Math.max(0, a.need - snow)}`}</div></div>`;
+      const state = got ? 'открыто' : (a.id === 'grapple' ? `⌁ ${progress.hookParts.length}/3` : `❄ ${Math.max(0, a.need - snow)}`);
+      return `<div class="ability-card${got ? ' unlocked' : ' locked'}${isNext ? ' next' : ''}"><div class="ab-ico">${a.icon}</div><div><h4>${a.name}</h4><p>${a.desc}</p></div><div class="ab-state">${state}</div></div>`;
     }).join('') + '</div>';
   $('skin-list').innerHTML = SKIN_DATA.map(s => {
     const unlocked = isSkinUnlocked(s.id), selected = progress.skin === s.id;
